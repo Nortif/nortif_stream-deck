@@ -1,11 +1,13 @@
 {
   "extends": "@tsconfig/node24/tsconfig.json",
   "compilerOptions": {
-    "module": "ES2022",
+    "module": "esnext",
     "moduleResolution": "Bundler",
     "customConditions": ["node"],
     "noEmit": true,
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "erasableSyntaxOnly": true,
     "noImplicitOverride": true,
     "types": ["node"]
   },

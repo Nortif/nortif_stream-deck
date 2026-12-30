@@ -36,6 +36,7 @@ To work on the plugin in a running Stream Deck app, link the folder once with `p
 | ------------------------------ | -------------------------------------------------------------------------- |
 | `src/plugin.ts`                | Entry point: registers the actions and connects to Stream Deck             |
 | `src/actions/`                 | One class per action (Preset, Bearing, Stop)                               |
+| `src/control/`                 | Nortif Control client: API, live stream, command shaping, moves            |
 | `com.nortif.rotator.sdPlugin/` | The plugin folder Stream Deck loads: `manifest.json`, images, built `bin/` |
 | `build.mjs`                    | Bundles `src/` with esbuild for Stream Deck's Node.js 24                   |
 | `tools/icons.mjs`              | Makes the plugin icon from the Nortif brand files                          |
