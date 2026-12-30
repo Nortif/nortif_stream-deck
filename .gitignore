@@ -38,3 +38,6 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Raw screenshots (tools/screenshots/capture.sh); the guide keeps the cropped pictures
+tools/screenshots/pictures/
