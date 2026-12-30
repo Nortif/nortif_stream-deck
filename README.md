@@ -103,6 +103,8 @@ python tools/screenshots/pictures.py <docs>/public/images/stream-deck   # crops 
 | `tools/icons.mjs`              | Makes the plugin icon from the Nortif brand files                                                                       |
 | `tools/demo-control.ts`        | A fake Nortif Control to try the keys by hand                                                                           |
 | `tools/screenshots/`           | Takes the guide's pictures in a Windows test machine (VMware) on the fake Nortif Control                                |
+| `tools/marketplace.mjs`        | Makes the Elgato Marketplace icon, thumbnail and gallery images into `dist/marketplace/`                                |
+| `.github/workflows/`           | CI on every push; on a published release, builds the plugin file and attaches it with its SHA-256                       |
 | `test/`                        | Tests (`node:test`)                                                                                                     |
 
 The key settings use [sdpi-components](https://sdpi-components.dev) 4.0.1 (MIT, Corsair Memory Inc.), shipped in `ui/` with its licence.
