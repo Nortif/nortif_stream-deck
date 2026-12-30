@@ -254,18 +254,18 @@ describe('ControlClient', () => {
   });
 
   it('never puts the token in an error, whatever went wrong', async () => {
-    const refused = new ControlClient({ baseUrl: fake.url, token: 'nt_secret_refused_42' });
-    const unreachable = new ControlClient({ baseUrl: 'http://127.0.0.1:9', token: 'nt_secret_unreachable_42' });
-    for (const [client, secret] of [
-      [refused, 'nt_secret_refused_42'],
-      [unreachable, 'nt_secret_unreachable_42'],
+    const refused = new ControlClient({ baseUrl: fake.url, token: 'nt_test_refused_0042' }); // gitleaks:allow (made-up test token)
+    const unreachable = new ControlClient({ baseUrl: 'http://127.0.0.1:9', token: 'nt_test_unreachable_0042' }); // gitleaks:allow (made-up test token)
+    for (const [client, token] of [
+      [refused, 'nt_test_refused_0042'],
+      [unreachable, 'nt_test_unreachable_0042'],
     ] as const) {
       const e = await client.me().then(
         () => assert.fail('should fail'),
         (err: unknown) => err,
       );
       assert.ok(e instanceof NortifApiError);
-      assert.ok(!JSON.stringify({ ...e, message: e.message, stack: e.stack }).includes(secret), e.message);
+      assert.ok(!JSON.stringify({ ...e, message: e.message, stack: e.stack }).includes(token), e.message);
     }
   });
 });
