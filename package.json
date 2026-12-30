@@ -1,0 +1,37 @@
+{
+  "name": "nortif-stream-deck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nortif Stream Deck plugin: move your antenna from Stream Deck keys through Nortif Control.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nortif/nortif_stream-deck.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "validate": "streamdeck validate com.nortif.rotator.sdPlugin",
+    "package": "node build.mjs && streamdeck pack com.nortif.rotator.sdPlugin --output dist --force"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "3.0.9"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@elgato/cli": "1.10.8",
+    "@resvg/resvg-js": "2.6.2",
+    "@tsconfig/node24": "24.0.6",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

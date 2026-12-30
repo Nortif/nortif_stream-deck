@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.nortif.rotator",
+  "Name": "Antenna Rotator",
+  "Version": "0.1.0.0",
+  "Author": "Nortif",
+  "Description": "Move your antenna from Stream Deck: presets, a bearing and Stop, with the live position on the keys. For Nortif Drive, through Nortif Control.",
+  "URL": "https://docs.nortif.com",
+  "Category": "Antenna Rotator",
+  "CategoryIcon": "imgs/plugin/category",
+  "Icon": "imgs/plugin/icon",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24",
+    "Debug": "disabled"
+  },
+  "Actions": [
+    {
+      "UUID": "com.nortif.rotator.preset",
+      "Name": "Preset",
+      "Icon": "imgs/actions/preset",
+      "Tooltip": "Sends the antenna to one of the Drive's presets.",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/preset",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.nortif.rotator.bearing",
+      "Name": "Bearing",
+      "Icon": "imgs/actions/bearing",
+      "Tooltip": "Sends the antenna to an azimuth and elevation you choose.",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/bearing",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.nortif.rotator.stop",
+      "Name": "Stop",
+      "Icon": "imgs/actions/stop",
+      "Tooltip": "Stops the antenna.",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/stop",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    }
+  ]
+}

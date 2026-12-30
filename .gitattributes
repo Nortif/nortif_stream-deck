@@ -1,0 +1,4 @@
+# LF everywhere: Biome checks LF, and the plugin runs on macOS too.
+* text=auto eol=lf
+*.png binary
+*.streamDeckPlugin binary
