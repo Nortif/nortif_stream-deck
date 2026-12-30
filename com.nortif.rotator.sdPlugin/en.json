@@ -1,0 +1,59 @@
+{
+  "Description": "Move your antenna from Stream Deck: presets, a bearing and Stop, with the live position on the keys. For Nortif Drive, through Nortif Control.",
+  "com.nortif.rotator.preset": {
+    "Name": "Preset",
+    "Tooltip": "Sends the antenna to one of the Drive's presets."
+  },
+  "com.nortif.rotator.bearing": {
+    "Name": "Bearing",
+    "Tooltip": "Sends the antenna to an azimuth and elevation you choose."
+  },
+  "com.nortif.rotator.stop": {
+    "Name": "Stop",
+    "Tooltip": "Stops the antenna."
+  },
+  "Localization": {
+    "key": {
+      "setUp": "Set up",
+      "noToken": "No token",
+      "checking": "Connecting…",
+      "tokenRefused": "Token refused",
+      "unreachable": "No connection",
+      "noAccess": "No access",
+      "notFound": "Not found",
+      "offline": "Drive offline",
+      "fault": "Fault",
+      "preset": "Preset",
+      "bearing": "Bearing",
+      "stop": "Stop",
+      "north": "N"
+    },
+    "pi": {
+      "token": "API token",
+      "tokenPlaceholder": "Paste your token",
+      "account": "Account",
+      "createToken": "Create a token",
+      "refresh": "Refresh",
+      "none": "Create a token with Read and control in Nortif Control, then paste it here. It stays on this computer.",
+      "checking": "Checking the token…",
+      "ok": "Signed in as {name}",
+      "refused": "Nortif Control refused the token: it is wrong, expired or revoked",
+      "unreachable": "Nortif Control unreachable",
+      "forbidden": "Not allowed for this token",
+      "notFound": "Station or Drive not found",
+      "rateLimited": "Too many requests, try again in a moment",
+      "station": "Station",
+      "drive": "Drive",
+      "preset": "Preset",
+      "choose": "Choose…",
+      "presetHelp": "Presets are set up in Nortif Control.",
+      "azimuth": "Azimuth",
+      "elevation": "Elevation",
+      "azimuthRange": "0 to 360°",
+      "elevationRange": "0 to 180°",
+      "rotator": "Rotator",
+      "bearingHelp": "Leave a field empty to move only the other axis.",
+      "stopHelp": "Stops every rotator of the Drive."
+    }
+  }
+}

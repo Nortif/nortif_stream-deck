@@ -1,0 +1,59 @@
+{
+  "Description": "Déplacez votre antenne depuis le Stream Deck : préréglages, une direction et Stop, avec la position en direct sur les touches. Pour Nortif Drive, via Nortif Control.",
+  "com.nortif.rotator.preset": {
+    "Name": "Préréglage",
+    "Tooltip": "Envoie l’antenne vers un des préréglages du Drive."
+  },
+  "com.nortif.rotator.bearing": {
+    "Name": "Direction",
+    "Tooltip": "Envoie l’antenne vers l’azimut et l’élévation de votre choix."
+  },
+  "com.nortif.rotator.stop": {
+    "Name": "Stop",
+    "Tooltip": "Arrête l’antenne."
+  },
+  "Localization": {
+    "key": {
+      "setUp": "Configurer",
+      "noToken": "Aucun jeton",
+      "checking": "Connexion…",
+      "tokenRefused": "Jeton refusé",
+      "unreachable": "Pas de connexion",
+      "noAccess": "Accès refusé",
+      "notFound": "Introuvable",
+      "offline": "Drive hors ligne",
+      "fault": "Défaut",
+      "preset": "Préréglage",
+      "bearing": "Direction",
+      "stop": "Stop",
+      "north": "N"
+    },
+    "pi": {
+      "token": "Jeton d’API",
+      "tokenPlaceholder": "Collez votre jeton",
+      "account": "Compte",
+      "createToken": "Créer un jeton",
+      "refresh": "Actualiser",
+      "none": "Créez un jeton Lecture et commande dans Nortif Control, puis collez-le ici. Il reste sur cet ordinateur.",
+      "checking": "Vérification du jeton…",
+      "ok": "Connecté en tant que {name}",
+      "refused": "Nortif Control a refusé le jeton : il est incorrect, expiré ou révoqué",
+      "unreachable": "Nortif Control injoignable",
+      "forbidden": "Non autorisé pour ce jeton",
+      "notFound": "Station ou Drive introuvable",
+      "rateLimited": "Trop de requêtes, réessayez dans un instant",
+      "station": "Station",
+      "drive": "Drive",
+      "preset": "Préréglage",
+      "choose": "Choisir…",
+      "presetHelp": "Les préréglages se configurent dans Nortif Control.",
+      "azimuth": "Azimut",
+      "elevation": "Élévation",
+      "azimuthRange": "0 à 360°",
+      "elevationRange": "0 à 180°",
+      "rotator": "Rotor",
+      "bearingHelp": "Laissez un champ vide pour ne déplacer que l’autre axe.",
+      "stopHelp": "Arrête tous les rotors du Drive."
+    }
+  }
+}

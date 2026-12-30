@@ -1,9 +1,11 @@
-import { action, type KeyDownEvent, SingletonAction } from '@elgato/streamdeck';
+import { action } from '@elgato/streamdeck';
+import type { Hub } from '../hub.ts';
+import { NortifAction } from './base.ts';
 
-/** Stops every rotator of the Drive. Not wired to Nortif Control yet: the key shows an alert. */
+/** Stops every rotator of the Drive. */
 @action({ UUID: 'com.nortif.rotator.stop' })
-export class Stop extends SingletonAction {
-  override async onKeyDown(ev: KeyDownEvent): Promise<void> {
-    await ev.action.showAlert();
+export class Stop extends NortifAction {
+  constructor(hub: Hub) {
+    super('stop', hub);
   }
 }

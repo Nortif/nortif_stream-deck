@@ -34,11 +34,12 @@
       "Name": "Preset",
       "Icon": "imgs/actions/preset",
       "Tooltip": "Sends the antenna to one of the Drive's presets.",
+      "PropertyInspectorPath": "ui/preset.html",
+      "UserTitleEnabled": false,
       "Controllers": ["Keypad"],
       "States": [
         {
-          "Image": "imgs/keys/preset",
-          "TitleAlignment": "bottom"
+          "Image": "imgs/keys/preset"
         }
       ]
     },
@@ -47,11 +48,12 @@
       "Name": "Bearing",
       "Icon": "imgs/actions/bearing",
       "Tooltip": "Sends the antenna to an azimuth and elevation you choose.",
+      "PropertyInspectorPath": "ui/bearing.html",
+      "UserTitleEnabled": false,
       "Controllers": ["Keypad"],
       "States": [
         {
-          "Image": "imgs/keys/bearing",
-          "TitleAlignment": "bottom"
+          "Image": "imgs/keys/bearing"
         }
       ]
     },
@@ -60,11 +62,12 @@
       "Name": "Stop",
       "Icon": "imgs/actions/stop",
       "Tooltip": "Stops the antenna.",
+      "PropertyInspectorPath": "ui/stop.html",
+      "UserTitleEnabled": false,
       "Controllers": ["Keypad"],
       "States": [
         {
-          "Image": "imgs/keys/stop",
-          "TitleAlignment": "bottom"
+          "Image": "imgs/keys/stop"
         }
       ]
     }

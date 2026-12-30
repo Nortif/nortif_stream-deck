@@ -1,0 +1,59 @@
+{
+  "Description": "Stream Deck からアンテナを動かします。プリセット、方位、停止に対応し、キーにライブの位置を表示します。Nortif Drive 用、Nortif Control 経由。",
+  "com.nortif.rotator.preset": {
+    "Name": "プリセット",
+    "Tooltip": "アンテナを Drive のプリセットへ動かします。"
+  },
+  "com.nortif.rotator.bearing": {
+    "Name": "方位",
+    "Tooltip": "アンテナを指定した方位角と仰角へ動かします。"
+  },
+  "com.nortif.rotator.stop": {
+    "Name": "停止",
+    "Tooltip": "アンテナを停止します。"
+  },
+  "Localization": {
+    "key": {
+      "setUp": "設定が必要",
+      "noToken": "トークンなし",
+      "checking": "接続中…",
+      "tokenRefused": "トークン拒否",
+      "unreachable": "接続できません",
+      "noAccess": "アクセス不可",
+      "notFound": "見つかりません",
+      "offline": "Drive オフライン",
+      "fault": "故障",
+      "preset": "プリセット",
+      "bearing": "方位",
+      "stop": "停止",
+      "north": "北"
+    },
+    "pi": {
+      "token": "API トークン",
+      "tokenPlaceholder": "トークンを貼り付け",
+      "account": "アカウント",
+      "createToken": "トークンを作成",
+      "refresh": "更新",
+      "none": "Nortif Control で「閲覧と操作」のトークンを作成し、ここに貼り付けます。トークンはこのコンピューターにだけ保存されます。",
+      "checking": "トークンを確認中…",
+      "ok": "{name} としてログイン中",
+      "refused": "Nortif Control がトークンを拒否しました。トークンが誤っているか、期限切れか、取り消されています",
+      "unreachable": "Nortif Control に接続できません",
+      "forbidden": "このトークンでは許可されていません",
+      "notFound": "ステーションまたは Drive が見つかりません",
+      "rateLimited": "リクエストが多すぎます。しばらくしてからもう一度お試しください",
+      "station": "ステーション",
+      "drive": "Drive",
+      "preset": "プリセット",
+      "choose": "選択…",
+      "presetHelp": "プリセットは Nortif Control で設定します。",
+      "azimuth": "方位角",
+      "elevation": "仰角",
+      "azimuthRange": "0〜360°",
+      "elevationRange": "0〜180°",
+      "rotator": "ローテーター",
+      "bearingHelp": "片方の欄を空にすると、もう一方の軸だけを動かします。",
+      "stopHelp": "Drive のすべてのローテーターを停止します。"
+    }
+  }
+}

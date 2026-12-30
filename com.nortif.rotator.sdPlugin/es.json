@@ -1,0 +1,59 @@
+{
+  "Description": "Mueve tu antena desde el Stream Deck: presets, un rumbo y Parar, con la posición en directo en las teclas. Para Nortif Drive, a través de Nortif Control.",
+  "com.nortif.rotator.preset": {
+    "Name": "Preset",
+    "Tooltip": "Lleva la antena a uno de los presets del Drive."
+  },
+  "com.nortif.rotator.bearing": {
+    "Name": "Rumbo",
+    "Tooltip": "Lleva la antena al acimut y la elevación que elijas."
+  },
+  "com.nortif.rotator.stop": {
+    "Name": "Parar",
+    "Tooltip": "Detiene la antena."
+  },
+  "Localization": {
+    "key": {
+      "setUp": "Configurar",
+      "noToken": "Sin token",
+      "checking": "Conectando…",
+      "tokenRefused": "Token rechazado",
+      "unreachable": "Sin conexión",
+      "noAccess": "Sin acceso",
+      "notFound": "No encontrado",
+      "offline": "Drive desconectado",
+      "fault": "Fallo",
+      "preset": "Preset",
+      "bearing": "Rumbo",
+      "stop": "Parar",
+      "north": "N"
+    },
+    "pi": {
+      "token": "Token de API",
+      "tokenPlaceholder": "Pega tu token",
+      "account": "Cuenta",
+      "createToken": "Crear un token",
+      "refresh": "Actualizar",
+      "none": "Crea un token con Lectura y control en Nortif Control y pégalo aquí. Se queda en este ordenador.",
+      "checking": "Comprobando el token…",
+      "ok": "Sesión iniciada como {name}",
+      "refused": "Nortif Control rechazó el token: es incorrecto, ha caducado o fue revocado",
+      "unreachable": "Nortif Control no responde",
+      "forbidden": "No permitido con este token",
+      "notFound": "Estación o Drive no encontrado",
+      "rateLimited": "Demasiadas solicitudes, vuelve a intentarlo en un momento",
+      "station": "Estación",
+      "drive": "Drive",
+      "preset": "Preset",
+      "choose": "Elige…",
+      "presetHelp": "Los presets se configuran en Nortif Control.",
+      "azimuth": "Acimut",
+      "elevation": "Elevación",
+      "azimuthRange": "0 a 360°",
+      "elevationRange": "0 a 180°",
+      "rotator": "Rotor",
+      "bearingHelp": "Deja un campo vacío para mover solo el otro eje.",
+      "stopHelp": "Detiene todos los rotores del Drive."
+    }
+  }
+}

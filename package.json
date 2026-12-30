@@ -20,7 +20,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "validate": "streamdeck validate com.nortif.rotator.sdPlugin",
-    "package": "node build.mjs && streamdeck pack com.nortif.rotator.sdPlugin --output dist --force"
+    "package": "node build.mjs && streamdeck pack com.nortif.rotator.sdPlugin --output dist --force && biome format --write com.nortif.rotator.sdPlugin/manifest.json"
   },
   "dependencies": {
     "@elgato/streamdeck": "3.0.9"

@@ -1,0 +1,59 @@
+{
+  "Description": "Bewegen Sie Ihre Antenne mit dem Stream Deck: Presets, eine Richtung und Stopp, mit der Live-Position auf den Tasten. Für Nortif Drive, über Nortif Control.",
+  "com.nortif.rotator.preset": {
+    "Name": "Preset",
+    "Tooltip": "Fährt die Antenne zu einem Preset des Drive."
+  },
+  "com.nortif.rotator.bearing": {
+    "Name": "Richtung",
+    "Tooltip": "Fährt die Antenne zu einem Azimut und einer Elevation Ihrer Wahl."
+  },
+  "com.nortif.rotator.stop": {
+    "Name": "Stopp",
+    "Tooltip": "Stoppt die Antenne."
+  },
+  "Localization": {
+    "key": {
+      "setUp": "Einrichten",
+      "noToken": "Kein Token",
+      "checking": "Verbinde…",
+      "tokenRefused": "Token abgelehnt",
+      "unreachable": "Keine Verbindung",
+      "noAccess": "Kein Zugriff",
+      "notFound": "Nicht gefunden",
+      "offline": "Drive offline",
+      "fault": "Fehler",
+      "preset": "Preset",
+      "bearing": "Richtung",
+      "stop": "Stopp",
+      "north": "N"
+    },
+    "pi": {
+      "token": "API-Token",
+      "tokenPlaceholder": "Token einfügen",
+      "account": "Konto",
+      "createToken": "Token erstellen",
+      "refresh": "Aktualisieren",
+      "none": "Erstellen Sie in Nortif Control einen Token mit Lesen und steuern und fügen Sie ihn hier ein. Er bleibt auf diesem Computer.",
+      "checking": "Token wird geprüft…",
+      "ok": "Angemeldet als {name}",
+      "refused": "Nortif Control hat den Token abgelehnt: Er ist falsch, abgelaufen oder widerrufen",
+      "unreachable": "Nortif Control nicht erreichbar",
+      "forbidden": "Für diesen Token nicht erlaubt",
+      "notFound": "Station oder Drive nicht gefunden",
+      "rateLimited": "Zu viele Anfragen, versuchen Sie es gleich noch einmal",
+      "station": "Station",
+      "drive": "Drive",
+      "preset": "Preset",
+      "choose": "Auswählen…",
+      "presetHelp": "Presets werden in Nortif Control eingerichtet.",
+      "azimuth": "Azimut",
+      "elevation": "Elevation",
+      "azimuthRange": "0 bis 360°",
+      "elevationRange": "0 bis 180°",
+      "rotator": "Rotor",
+      "bearingHelp": "Lassen Sie ein Feld leer, um nur die andere Achse zu bewegen.",
+      "stopHelp": "Stoppt alle Rotoren des Drive."
+    }
+  }
+}

@@ -1,9 +1,11 @@
-import { action, type KeyDownEvent, SingletonAction } from '@elgato/streamdeck';
+import { action } from '@elgato/streamdeck';
+import type { Hub } from '../hub.ts';
+import { NortifAction } from './base.ts';
 
-/** Sends the antenna to a typed azimuth and/or elevation. Not wired to Nortif Control yet: the key shows an alert. */
+/** Sends the antenna to the azimuth and/or elevation set on the key. */
 @action({ UUID: 'com.nortif.rotator.bearing' })
-export class Bearing extends SingletonAction {
-  override async onKeyDown(ev: KeyDownEvent): Promise<void> {
-    await ev.action.showAlert();
+export class Bearing extends NortifAction {
+  constructor(hub: Hub) {
+    super('bearing', hub);
   }
 }

@@ -28,6 +28,7 @@ node_modules/
 coverage/
 *.tgz
 *.sdPlugin/bin/
+*.sdPlugin/ui/i18n.js
 *.sdPlugin/logs/
 dist/
 *.streamDeckPlugin

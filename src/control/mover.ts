@@ -152,6 +152,13 @@ export class Mover {
     }
   }
 
+  /** Another command (a preset or a Stop of the whole Drive) moves the rotator: drop the waiting move, send nothing. */
+  cancelMoves(): void {
+    this.#shaper.cancelMove();
+    // A Stop already waiting still goes out.
+    this.#schedule();
+  }
+
   close(): void {
     this.#closed = true;
     clearTimeout(this.#timer);

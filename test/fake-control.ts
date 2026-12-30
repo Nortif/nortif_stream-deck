@@ -11,15 +11,51 @@ export const STATION = '11111111-1111-4111-8111-111111111111';
 export const DRIVE = '22222222-2222-4222-8222-222222222222';
 export const SENSE = '33333333-3333-4333-8333-333333333333';
 
-export function telemetry(position: number, state = 'idle', target: number | null = null) {
+export function telemetry(
+  position: number,
+  state = 'idle',
+  target: number | null = null,
+  elevation = 10,
+  elevationState = 'idle',
+  elevationTarget: number | null = null,
+) {
   return {
     ts: new Date().toISOString(),
     rotators: [
       { ch: 1, state, position_deg: position, target_deg: target, current_a: 0 },
-      { ch: 2, state: 'idle', position_deg: 10, target_deg: null, current_a: 0 },
+      { ch: 2, state: elevationState, position_deg: elevation, target_deg: elevationTarget, current_a: 0 },
     ],
   };
 }
+
+/** An az/el Drive's configuration (`config` of GET /v1/devices/{id}), as a key's tests and the demo use it. */
+export const DRIVE_CONFIG = {
+  rotators: [
+    { ch: 1, name: 'Azimuth', role: 'azimuth', enabled: true, dead_band_deg: 1 },
+    { ch: 2, name: 'Elevation', role: 'elevation', enabled: true, dead_band_deg: 1 },
+  ],
+  presets: [
+    { id: 'p1', name: 'Europe', targets: [{ ch: 1, deg: 45 }], follow: false },
+    {
+      id: 'p2',
+      name: 'USA',
+      targets: [
+        { ch: 1, deg: 300 },
+        { ch: 2, deg: 10 },
+      ],
+      follow: false,
+    },
+    {
+      id: 'p3',
+      name: 'Park',
+      targets: [
+        { ch: 1, deg: 0 },
+        { ch: 2, deg: 0 },
+      ],
+      follow: false,
+    },
+  ],
+};
 
 export interface FakeState {
   commands: {
@@ -47,6 +83,17 @@ export interface FakeState {
   finish: { status: string; code: string | null };
   online: boolean;
   position: number;
+  /** Elevation rotator (channel 2) position. */
+  elevation: number;
+  /** `config` of the Drive (null: a Drive without a configuration). */
+  config: unknown;
+  /**
+   * Turn the rotators: rotate, goto_preset and stop move `position` and `elevation` over time, push `state`
+   * events, and the command ends `done` when the rotators arrive (or are stopped). Replaces `autoComplete`.
+   */
+  simulate: boolean;
+  /** Simulated speed, degrees per second. */
+  speedDegS: number;
 }
 
 export interface Fake {
@@ -74,9 +121,16 @@ export function startFake(port = 0): Promise<Fake> {
     finish: { status: 'done', code: null },
     online: true,
     position: 100,
+    elevation: 10,
+    config: null,
+    simulate: false,
+    speedDegS: 60,
   };
   const live = new Set<http.ServerResponse>();
   let eventId = 0;
+  // Simulation: where each channel is going, and the command that sent it there.
+  let goal: { az: number | null; el: number | null; command: Record<string, unknown> } | null = null;
+  let ticker: ReturnType<typeof setInterval> | undefined;
 
   function write(res: http.ServerResponse, event: string, data: unknown) {
     eventId += 1;
@@ -85,6 +139,78 @@ export function startFake(port = 0): Promise<Fake> {
 
   function push(event: string, data: unknown) {
     for (const res of live) write(res, event, data);
+  }
+
+  function now() {
+    const az = goal?.az ?? null;
+    const el = goal?.el ?? null;
+    const dirAz = az === null ? 'idle' : ((az - state.position + 540) % 360) - 180 >= 0 ? 'moving_cw' : 'moving_ccw';
+    const dirEl = el === null ? 'idle' : el >= state.elevation ? 'moving_cw' : 'moving_ccw';
+    return telemetry(state.position, dirAz, az, state.elevation, dirEl, el);
+  }
+
+  function step() {
+    if (!goal) return;
+    const d = state.speedDegS / 10;
+    if (goal.az !== null) {
+      const diff = ((goal.az - state.position + 540) % 360) - 180;
+      state.position = Math.abs(diff) <= d ? goal.az : (state.position + Math.sign(diff) * d + 360) % 360;
+      if (state.position === goal.az) goal.az = null;
+    }
+    if (goal.el !== null) {
+      const diff = goal.el - state.elevation;
+      state.elevation = Math.abs(diff) <= d ? goal.el : state.elevation + Math.sign(diff) * d;
+      if (state.elevation === goal.el) goal.el = null;
+    }
+    push('state', { type: 'state', device_id: DRIVE, state: now() });
+    if (goal.az === null && goal.el === null) finishGoal('done');
+  }
+
+  function finishGoal(status: string) {
+    if (!goal) return;
+    const command = goal.command;
+    goal = null;
+    clearInterval(ticker);
+    ticker = undefined;
+    push('command', { type: 'command', device_id: DRIVE, command: { ...command, status, code: null } });
+    push('state', { type: 'state', device_id: DRIVE, state: now() });
+  }
+
+  /** Where a command sends the rotators: [azimuth, elevation], null for a channel it leaves alone. */
+  function targetsOf(body: { name: string; args?: Record<string, unknown> }): [number | null, number | null] {
+    const args = body.args ?? {};
+    let list: { ch: number; deg: number }[] = [];
+    if (body.name === 'rotate')
+      list = Array.isArray(args.targets) ? args.targets : [args as { ch: number; deg: number }];
+    if (body.name === 'goto_preset') {
+      const presets = (state.config as typeof DRIVE_CONFIG | null)?.presets ?? [];
+      list = presets.find((p) => p.id === args.preset)?.targets ?? [];
+    }
+    return [list.find((t) => t.ch === 1)?.deg ?? null, list.find((t) => t.ch === 2)?.deg ?? null];
+  }
+
+  function simulate(command: Record<string, unknown>, body: { name: string; args?: Record<string, unknown> }) {
+    setTimeout(
+      () => push('command', { type: 'command', device_id: DRIVE, command: { ...command, status: 'accepted' } }),
+      20,
+    );
+    if (body.name === 'stop') {
+      // A stop ends the move under way; the stop itself is done.
+      if (goal) finishGoal('superseded');
+      setTimeout(
+        () => push('command', { type: 'command', device_id: DRIVE, command: { ...command, status: 'done' } }),
+        40,
+      );
+      return;
+    }
+    const [az, el] = targetsOf(body);
+    if (goal) finishGoal('superseded');
+    goal = { az, el, command };
+    if (az === null && el === null) {
+      setTimeout(() => finishGoal('done'), 40);
+      return;
+    }
+    ticker = setInterval(step, 100);
   }
 
   function problem(res: http.ServerResponse, status: number, code: string, headers: Record<string, string> = {}) {
@@ -117,10 +243,16 @@ export function startFake(port = 0): Promise<Fake> {
       ]);
     }
     if (req.method === 'GET' && p === `/v1/devices/${DRIVE}`) {
-      return json(res, 200, { id: DRIVE, uid: 'drv-a0b1c2d3e4f5', name: 'Tower', online: state.online, config: null });
+      return json(res, 200, {
+        id: DRIVE,
+        uid: 'drv-a0b1c2d3e4f5',
+        name: 'Tower',
+        online: state.online,
+        config: state.config,
+      });
     }
     if (req.method === 'GET' && p === `/v1/devices/${DRIVE}/state`) {
-      return json(res, 200, { device_id: DRIVE, online: state.online, telemetry: telemetry(state.position) });
+      return json(res, 200, { device_id: DRIVE, online: state.online, telemetry: now() });
     }
     if (req.method === 'GET' && p === `/v1/stations/${STATION}/live`) {
       state.liveRequests += 1;
@@ -130,7 +262,7 @@ export function startFake(port = 0): Promise<Fake> {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       res.write(': hello\n\n');
       write(res, 'status', { type: 'status', device_id: DRIVE, online: state.online, fw_version: '0.1.60' });
-      write(res, 'state', { type: 'state', device_id: DRIVE, state: telemetry(state.position) });
+      write(res, 'state', { type: 'state', device_id: DRIVE, state: now() });
       live.add(res);
       req.on('close', () => {
         live.delete(res);
@@ -169,7 +301,8 @@ export function startFake(port = 0): Promise<Fake> {
           code: null,
         };
         json(res, 202, command);
-        if (state.autoComplete) {
+        if (state.simulate) simulate(command, body);
+        else if (state.autoComplete) {
           setTimeout(
             () => push('command', { type: 'command', device_id: DRIVE, command: { ...command, status: 'accepted' } }),
             20,
@@ -196,6 +329,7 @@ export function startFake(port = 0): Promise<Fake> {
           for (const res of live) res.end();
         },
         close() {
+          clearInterval(ticker);
           for (const res of live) res.destroy();
           return new Promise((r) => server.close(() => r()));
         },

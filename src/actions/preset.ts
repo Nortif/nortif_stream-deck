@@ -1,9 +1,11 @@
-import { action, type KeyDownEvent, SingletonAction } from '@elgato/streamdeck';
+import { action } from '@elgato/streamdeck';
+import type { Hub } from '../hub.ts';
+import { NortifAction } from './base.ts';
 
-/** Sends the antenna to one of the Drive's presets. Not wired to Nortif Control yet: the key shows an alert. */
+/** Sends the antenna to one of the Drive's presets. */
 @action({ UUID: 'com.nortif.rotator.preset' })
-export class Preset extends SingletonAction {
-  override async onKeyDown(ev: KeyDownEvent): Promise<void> {
-    await ev.action.showAlert();
+export class Preset extends NortifAction {
+  constructor(hub: Hub) {
+    super('preset', hub);
   }
 }

@@ -1,0 +1,12 @@
+/* Additions to the sdpi-components look (Elgato's property inspector style). */
+.note {
+  margin: 0;
+  line-height: 1.4;
+  color: #a7abb1; /* --nt-gray-400 */
+}
+.note[data-tone="error"] {
+  color: #f47b74; /* --nt-danger (dark) */
+}
+.note[data-tone="ok"] {
+  color: inherit;
+}
