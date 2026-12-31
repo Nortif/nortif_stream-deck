@@ -3,24 +3,14 @@
 
 /** Typing stops counting after this long without a key. */
 export const IDLE_MS = 15_000;
-/** How long a Go key shows "Sent" with the value it sent. */
-export const SENT_MS = 2_000;
 
 export type Typed = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'decimal' | 'delete';
 
 export class KeypadEntry {
   /** The typed text, with a point as the separator: "", "12", "123.", "123.5". */
   #text = '';
-  /** The value a Go key just sent, shown until the time is up. */
-  #sent: { text: string; until: number } | null = null;
   readonly #listeners = new Set<() => void>();
   #timer: ReturnType<typeof setTimeout> | undefined;
-  readonly #now: () => number;
-
-  constructor(now: () => number = Date.now) {
-    this.#now = now;
-  }
-
   get text(): string {
     return this.#text;
   }
@@ -29,11 +19,6 @@ export class KeypadEntry {
   value(): number | undefined {
     if (!/\d/.test(this.#text)) return undefined;
     return Number(this.#text.endsWith('.') ? this.#text.slice(0, -1) : this.#text);
-  }
-
-  /** The value just sent, while a Go key shows it. */
-  sent(): string | undefined {
-    return this.#sent && this.#sent.until > this.#now() ? this.#sent.text : undefined;
   }
 
   /**
@@ -60,20 +45,12 @@ export class KeypadEntry {
         next = whole === '0' ? key : `${t}${key}`;
       }
     }
-    this.#sent = null;
     this.#set(next);
     return true;
   }
 
-  /** A Go key sent the value: it shows "Sent" for a moment, and typing starts again. */
-  markSent(display: string): void {
-    this.#sent = { text: display, until: this.#now() + SENT_MS };
-    this.#set('');
-    setTimeout(() => this.#changed(), SENT_MS + 10).unref?.();
-  }
-
+  /** Typing starts again: after Go, or when nothing was typed for a while. */
   clear(): void {
-    this.#sent = null;
     this.#set('');
   }
 

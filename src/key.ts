@@ -46,7 +46,6 @@ export type KeyText =
   | 'noParking'
   | 'noElevation'
   | 'go'
-  | 'sent'
   | 'decimal'
   | 'pointN'
   | 'pointNE'
@@ -73,6 +72,11 @@ export const REPEAT_MS = 500;
 export const HOLD_LEAD_DEG = 30;
 /** A Turn key watches its rotator this long after a press: it must not turn the other way. */
 const GUARD_MS = 5_000;
+/**
+ * A Go key is a Stop key while its move runs. Until the rotator is seen heading for the target, it stays one this long
+ * after Go: the move may wait for its send slot (2 s per Drive) and the telemetry follows about a second later.
+ */
+export const GO_GRACE_MS = 4_000;
 
 const LINK_TEXT: Partial<Record<LinkState, KeyText>> = {
   unreachable: 'unreachable',
@@ -126,6 +130,17 @@ function rawTurnTarget(
   return Math.abs(t - u) < 0.5 ? null : wrap360(t);
 }
 
+/** The move a Go key sent: the key is a Stop key while it runs. */
+interface GoRun {
+  axis: 'az' | 'el';
+  ch: Channel;
+  target: number;
+  /** The rotator was seen heading for the target: the run ends when it no longer is. */
+  seen: boolean;
+  graceUntil: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 interface TurnRun {
   dir: TurnDirection;
   axis: 'az' | 'el';
@@ -154,6 +169,7 @@ export class KeyController {
   #entry: KeypadEntry | null = null;
   #offEntry: (() => void) | null = null;
   #turn: TurnRun | null = null;
+  #goRun: GoRun | null = null;
   #offHub: () => void;
   #generation = 0;
   #lastImage = '';
@@ -193,6 +209,7 @@ export class KeyController {
     this.#generation += 1;
     clearTimeout(this.#drawTimer);
     this.#endTurn(false);
+    this.#endGo();
     this.#offHub();
     this.#unwire();
   }
@@ -220,6 +237,7 @@ export class KeyController {
     this.#generation += 1;
     const generation = this.#generation;
     this.#endTurn(false);
+    this.#endGo();
     this.#unwire();
     this.#info = null;
     this.#infoError = null;
@@ -343,7 +361,14 @@ export class KeyController {
           this.#startTurn(info);
           break;
         case 'keypad':
-          this.#go(info);
+          if (this.#goRunning(info) && this.#entry?.value() === undefined) {
+            // A Go key whose move runs is a Stop key: nothing new was typed.
+            this.#endGo();
+            this.#draw();
+            await this.#hub.stopDrive(drive);
+          } else {
+            this.#go(info);
+          }
           break;
       }
     } catch (e) {
@@ -364,13 +389,40 @@ export class KeyController {
     if (!entry || value === undefined || !this.#mover) throw new MoveError('bad_target', 'Nothing typed');
     const axis = goAxisOf(this.#settings);
     if (value > this.#goMax(info, axis)) throw new MoveError('bad_target', 'Out of range');
-    if (axis === 'el') {
-      if (this.#mover.mover.elevationChannel === null) throw new MoveError('no_elevation', 'No elevation rotator');
-      this.#mover.mover.move({ el: value });
-    } else {
-      this.#mover.mover.move({ az: value });
+    const ch = axis === 'el' ? this.#mover.mover.elevationChannel : this.#channels(info).az;
+    if (ch === null || ch === undefined) throw new MoveError('no_elevation', 'No elevation rotator');
+    this.#mover.mover.move(axis === 'el' ? { el: value } : { az: value });
+    entry.clear();
+    this.#endGo();
+    const graceUntil = Date.now() + GO_GRACE_MS;
+    // Redraws when the grace is over: a move that never started (already there) makes the key a Go key again.
+    const timer = setTimeout(() => this.#draw(), GO_GRACE_MS + 10);
+    timer.unref?.();
+    this.#goRun = { axis, ch, target: value, seen: false, graceUntil, timer };
+    this.#draw();
+  }
+
+  /** The move this Go key sent runs: the rotator heads for its target, or it was just sent. */
+  #goRunning(info: DriveInfo): boolean {
+    const run = this.#goRun;
+    if (!run) return false;
+    const r = rotatorOf(this.#telemetry, run.ch);
+    if (r && MOVING_STATES.has(r.state) && typeof r.target_deg === 'number') {
+      const band = Math.max(info.rotator(run.ch)?.deadBandDeg ?? 1, 1);
+      const diff = run.axis === 'az' ? azimuthDiff(r.target_deg, run.target) : Math.abs(r.target_deg - run.target);
+      if (diff <= band) {
+        run.seen = true;
+        return true;
+      }
     }
-    entry.markSent(typedText(entry.text, this.#t('decimal')));
+    if (!run.seen && Date.now() < run.graceUntil) return true;
+    this.#endGo();
+    return false;
+  }
+
+  #endGo(): void {
+    if (this.#goRun) clearTimeout(this.#goRun.timer);
+    this.#goRun = null;
   }
 
   /** The largest value a Go key takes: 360° for an azimuth, the elevation rotator's upper end (180° at most). */
@@ -616,17 +668,26 @@ export class KeyController {
       case 'keypad': {
         const axis = goAxisOf(this.#settings);
         const entry = this.#entry;
-        const sent = entry?.sent();
         const typed = entry?.value();
         const max = info ? this.#goMax(info, axis) : axis === 'az' ? 360 : 180;
         const azCh = info ? this.#channels(info).az : undefined;
+        const label = axis === 'el' ? 'EL' : info && azCh !== undefined ? info.axisLabel(azCh) : 'AZ';
+        if (typed === undefined && this.#goRun && info && this.#goRunning(info)) {
+          return {
+            ...base,
+            kind: 'go',
+            axis: label,
+            value: degrees(this.#goRun.target, decimal),
+            go: this.#t('stop').toLocaleUpperCase(),
+          };
+        }
         return {
           ...base,
           kind: 'go',
-          axis: axis === 'el' ? 'EL' : info && azCh !== undefined ? info.axisLabel(azCh) : 'AZ',
-          value: sent ?? typedText(entry?.text ?? '', decimal),
-          invalid: !sent && typed !== undefined && typed > max ? `0–${max}°` : undefined,
-          go: sent ? this.#t('sent') : this.#t('go'),
+          axis: label,
+          value: typedText(entry?.text ?? '', decimal),
+          invalid: typed !== undefined && typed > max ? `0–${max}°` : undefined,
+          go: this.#t('go'),
         };
       }
     }
@@ -640,7 +701,7 @@ export class KeyController {
       case 'position':
         return info.moving(tel) ? 'moving' : 'ready';
       case 'keypad':
-        return this.#entry?.sent() ? 'at' : 'ready';
+        return this.#entry?.value() === undefined && this.#goRunning(info) ? 'moving' : 'ready';
       case 'turn': {
         const dir = directionOf(this.#settings);
         const target = dir && this.#turnChannel(info, dir);

@@ -317,8 +317,67 @@ describe('keys', () => {
     await go.controller.press();
     await waitFor(() => commands().length === 1);
     assert.deepEqual(commands()[0]?.args, { ch: 1, deg: 123.5 });
-    assert.equal(field(go.controller.view(), 'go'), '[sent]');
-    assert.equal(go.controller.view().state, 'at');
+    assert.equal(go.controller.view().state, 'moving', 'while its move runs, Go is a Stop key');
+    await waitFor(() => go.desc() === 'AZ | [STOP] | → 123,5°');
+    assert.equal(field(go.controller.view(), 'value'), '123,5°');
+  });
+
+  it('a Go key stops the Drive while its move runs, and is a Go key again once stopped', async () => {
+    fake.state.speedDegS = 5;
+    await hub.setToken(TOKEN);
+    const go = key('keypad', { ...drive, key: 'go' });
+    const keys = Object.fromEntries(['2', '7', '0'].map((k) => [k, key('keypad', { key: k })])) as Record<
+      string,
+      ReturnType<typeof key>
+    >;
+    await live(go.controller);
+    for (const k of ['2', '7', '0']) await keys[k]?.controller.press();
+    await go.controller.press();
+    await waitFor(() => commands().some((c) => c.name === 'rotate'));
+    await waitFor(() => go.desc() === 'AZ | [STOP] | → 270°');
+    await go.controller.press();
+    await waitFor(() => commands().some((c) => c.name === 'stop'));
+    assert.equal(commands().filter((c) => c.name === 'rotate').length, 1, 'a press while it runs sends no move');
+    await waitFor(() => go.desc() === 'AZ | — | [go]');
+    assert.equal(go.host.alerts, 0);
+  });
+
+  it('a Go key whose move runs is a Go key again when a new value is typed, and sends it', async () => {
+    fake.state.speedDegS = 5;
+    await hub.setToken(TOKEN);
+    const go = key('keypad', { ...drive, key: 'go' });
+    const two = key('keypad', { key: '2' });
+    const nine = key('keypad', { key: '9' });
+    await live(go.controller);
+    await two.controller.press();
+    await nine.controller.press();
+    await go.controller.press();
+    await waitFor(() => go.controller.view().state === 'moving');
+    await nine.controller.press();
+    await waitFor(() => go.desc() === 'AZ | 9° | [go]');
+    await go.controller.press();
+    await waitFor(() => commands().filter((c) => c.name === 'rotate').length === 2);
+    assert.equal(
+      commands().some((c) => c.name === 'stop'),
+      false,
+    );
+    assert.deepEqual(commands().filter((c) => c.name === 'rotate')[1]?.args, { ch: 1, deg: 9 });
+  });
+
+  it('a Go key is a Go key again when the antenna arrives', async () => {
+    fake.state.speedDegS = 200;
+    await hub.setToken(TOKEN);
+    const go = key('keypad', { ...drive, key: 'go' });
+    const one = key('keypad', { key: '1' });
+    await live(go.controller);
+    await one.controller.press();
+    await go.controller.press();
+    await waitFor(() => go.controller.view().state === 'moving');
+    await waitFor(() => go.desc() === 'AZ | — | [go]', 8000);
+    assert.equal(
+      commands().some((c) => c.name === 'stop'),
+      false,
+    );
   });
 
   it('a Go key refuses a value out of range', async () => {

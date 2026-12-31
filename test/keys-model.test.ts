@@ -249,9 +249,8 @@ describe('keypad', () => {
     e.dispose();
   });
 
-  it('starts a separator with 0, drops a leading 0, and shows what was sent', () => {
-    let now = 1000;
-    const e = new KeypadEntry(() => now);
+  it('starts a separator with 0, drops a leading 0, and starts again after Go', () => {
+    const e = new KeypadEntry();
     e.type('decimal');
     assert.equal(e.text, '0.');
     assert.equal(e.value(), 0);
@@ -262,11 +261,9 @@ describe('keypad', () => {
     assert.equal(e.type('delete'), true);
     assert.equal(e.type('delete'), false, 'nothing left');
     e.type('9');
-    e.markSent('9°');
-    assert.equal(e.sent(), '9°');
+    e.clear();
     assert.equal(e.text, '');
-    now += 2500;
-    assert.equal(e.sent(), undefined);
+    assert.equal(e.value(), undefined);
     e.dispose();
   });
 });
@@ -323,6 +320,13 @@ describe('key images', () => {
     assert.match(doc, /<path transform="translate/);
     const ja = svg({ ...ready, kind: 'stop', label: '停止' });
     assert.match(ja, /<text[^>]*>停止<\/text>/, 'one text for the run');
+  });
+
+  it('draws a Go key: GO, STOP while its move runs, and a message without GO', () => {
+    const go = { kind: 'go' as const, axis: 'AZ', value: '275°', go: 'GO' };
+    assert.equal(desc(svg({ ...go, state: 'ready' })), 'AZ | 275° | GO');
+    assert.equal(desc(svg({ ...go, go: 'STOP', state: 'moving' })), 'AZ | STOP | → 275°');
+    assert.equal(desc(svg({ ...go, value: '', state: 'message', message: 'Token refused' })), 'AZ | — | Token refused');
   });
 
   it('escapes texts', () => {

@@ -30,8 +30,8 @@ export type Direction = 'left' | 'right' | 'up' | 'down';
 interface Base {
   /**
    * - `ready`: live, not at the key's target
-   * - `at`: the antenna is at the key's target; on the Go key: the value was sent
-   * - `moving`: this key's move runs (Stop: some rotator turns; Turn: it turns this way)
+   * - `at`: the antenna is at the key's target
+   * - `moving`: this key's move runs (Stop: some rotator turns; Turn: it turns this way; Go: it is a Stop key)
    * - `message`: no live value; `message` says why (set up, offline, token refused...)
    */
   state: KeyState;
@@ -67,7 +67,15 @@ export type KeyView = Base &
     | { kind: 'stop'; label: string }
     | { kind: 'position'; az: string; el?: string; to?: string; caption?: string }
     | { kind: 'keypad'; key: 'digit' | 'decimal' | 'delete'; label: string }
-    | { kind: 'go'; axis: string; value: string; invalid?: string; go: string }
+    | {
+        kind: 'go';
+        axis: string;
+        /** What is typed; while the key's move runs (`moving`), its target. */
+        value: string;
+        invalid?: string;
+        /** GO, or STOP while the key's move runs. */
+        go: string;
+      }
   );
 
 export type KeyKind = KeyView['kind'];
@@ -333,7 +341,7 @@ function background(view: KeyView): string {
     case 'keypad':
       return COLORS.raised;
     case 'go':
-      return view.invalid ? COLORS.danger : COLORS.primary;
+      return view.invalid || view.state === 'moving' ? COLORS.danger : COLORS.primary;
     case 'turn':
       return view.state === 'moving' ? COLORS.primary : COLORS.surface;
     default:
@@ -413,16 +421,26 @@ function body(view: KeyView): string {
       }
       return line(view.label, 'digit', 0, view.key === 'decimal' ? 4 : 22, SIZE, COLORS.text);
     case 'go': {
-      const sent = view.state === 'at';
-      const color = sent ? COLORS.text : COLORS.onPrimary;
+      const color = COLORS.onPrimary;
+      const red = view.invalid || view.state === 'moving';
       const chip = chips([view.axis], {
         left: true,
-        fill: sent ? COLORS.chip : COLORS.onPrimary,
-        color: sent ? COLORS.text : view.invalid ? COLORS.danger : COLORS.primary,
+        fill: COLORS.onPrimary,
+        color: red ? COLORS.danger : COLORS.primary,
       });
+      if (view.state === 'moving') {
+        // A Stop key while its move runs: STOP as on the Stop key, and where the antenna is going.
+        return (
+          chip +
+          fitted(view.go, 'stop', 4, 50, SIZE - 8, color, 22) +
+          fitted(`→ ${view.value}`, 'target', PAD, 108, inner, color, 14)
+        );
+      }
       const value = view.value
         ? fitted(view.value, [...view.value].length > 5 ? 'numS' : 'num', 0, 46, SIZE, color, 26)
         : line('—', 'num', 0, 46, SIZE, COLORS.emptyValue);
+      // A message (set up, offline...) takes the place of GO.
+      if (dim) return chip + value;
       const bottom = view.invalid
         ? fitted(view.invalid, 'chip', PAD, 110, inner, color, 12)
         : fitted(view.go, 'go', PAD, 102, inner, color, 18);
@@ -436,7 +454,7 @@ export function keySvg(view: KeyView): string {
   drawn = [];
   const parts = [`<rect width="${SIZE}" height="${SIZE}" fill="${background(view)}"/>`, body(view)];
   if (view.state === 'moving' && view.kind !== 'turn') {
-    parts.push(outline(view.kind === 'stop' ? COLORS.text : COLORS.primary, 6));
+    parts.push(outline(view.kind === 'stop' || view.kind === 'go' ? COLORS.text : COLORS.primary, 6));
   }
   if (view.state === 'at') parts.push(outline(COLORS.primary, 4));
   if (view.state === 'message' && view.message) {

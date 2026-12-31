@@ -1,7 +1,7 @@
 # profile.ps1 PAGE: stops Stream Deck and lays out the keys of the guide's pictures on the current page of the first
 # profile, all on the fake's station Home and Drive Tower. Pages (15 keys, 5 x 3, as in the guide):
 #   main    presets Europe, Japan and USA, Parking, Stop; the eight bearings, Position and Turn
-#   keypad  digits 0 to 9, decimal and Delete, Go for the azimuth, Stop and Position
+#   keypad  digits 0 to 9, decimal and Delete, Stream Deck's Previous Page key, Go for the azimuth and Position
 #   both    main on the profile's first page and keypad on its second (a real Stream Deck: every action)
 # Start Stream Deck again afterwards (start.ps1).
 param([string]$page = 'main')
@@ -17,6 +17,14 @@ function New-Key($action, $name, $settings) {
     ActionID = [guid]::NewGuid().ToString(); LinkedTitle = $true; Name = $name
     Plugin = [ordered]@{ Name = 'Antenna Rotator'; UUID = 'com.nortif.rotator'; Version = $version }
     Resources = $null; Settings = $settings; State = 0; States = @(@{}); UUID = "com.nortif.rotator.$action"
+  }
+}
+# Stream Deck's own page keys (its Pages plugin): the keypad page needs no Stop key, as Go stops its own move.
+function New-PageKey($dir) {
+  [ordered]@{
+    ActionID = [guid]::NewGuid().ToString(); LinkedTitle = $true; Name = ''
+    Plugin = [ordered]@{ Name = 'Pages'; UUID = 'com.elgato.streamdeck.page'; Version = '1.0' }
+    Resources = $null; Settings = @{}; State = 0; States = @(@{}); UUID = "com.elgato.streamdeck.page.$dir"
   }
 }
 function Get-Keys($page) {
@@ -41,7 +49,7 @@ function Get-Keys($page) {
     Set-Key 3 0 keypad Keypad @{ key = 'delete' }
     Set-Key 3 1 keypad Keypad @{ key = 'decimal' }
     Set-Key 3 2 keypad Keypad @{ key = '0' }
-    Set-Key 4 0 stop Stop @{}
+    $keys['4,0'] = New-PageKey previous
     Set-Key 4 1 keypad Keypad @{ key = 'go'; axis = 'azimuth' }
     Set-Key 4 2 position Position @{}
   }
@@ -54,7 +62,13 @@ $top = Join-Path $profile.FullName manifest.json
 $manifest = Get-Content $top -Raw -Encoding UTF8 | ConvertFrom-Json
 $manifest.Name = 'Tower'
 [IO.File]::WriteAllText($top, ($manifest | ConvertTo-Json -Depth 8 -Compress), (New-Object Text.UTF8Encoding $false))
-$pages = if ($page -eq 'both') { @(@('main', $manifest.Pages.Pages[0]), @('keypad', $manifest.Pages.Pages[1])) } else { @(, @($page, $manifest.Pages.Current)) }
+# A list of (layout, page id) pairs; an ArrayList, as PowerShell unrolls a one-item array returned by an if.
+$pages = New-Object System.Collections.ArrayList
+if ($page -eq 'both') {
+  [void]$pages.Add(@('main', $manifest.Pages.Pages[0])); [void]$pages.Add(@('keypad', $manifest.Pages.Pages[1]))
+} else {
+  [void]$pages.Add(@($page, $manifest.Pages.Current))
+}
 foreach ($p in $pages) {
   if (-not $p[1]) { throw 'the profile needs a second page: add one in Stream Deck first' }
   $keys = Get-Keys $p[0]

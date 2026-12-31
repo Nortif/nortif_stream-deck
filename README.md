@@ -32,7 +32,7 @@
 - **Turn** keys. Left, right, up or down: a press turns one step, holding the key turns until you let go.
 - **A Stop key.** Stops every rotator of the Drive at once, and shows a white outline while one turns.
 - **A Parking key.** Sends the antenna to the Drive's parking position.
-- **A keypad.** Digit, decimal and Delete keys type a bearing; the Go key shows it and sends it.
+- **A keypad.** Digit, decimal and Delete keys type a bearing; the Go key shows it and sends it. While the antenna turns there, Go is a red Stop key: press it again to stop. With Stream Deck's own Next Page and Previous Page keys at the same place on both pages, one key switches between the main page and the keypad.
 - **A Position key.** Shows where the antenna points, in big numbers.
 - **Readable from a distance.** Big numbers and words, no gauges: a key lights up while its move runs and once the antenna is there.
 - **Your token stays on your computer.** It is kept in Stream Deck's secure plugin storage, never in the key settings, so it is not in the profiles you export or share.
@@ -59,7 +59,7 @@
 3. Choose the **Station** and the **Drive**, then what the key does: the **Preset**, the **Bearing**, the **Direction** and **Step** of Turn, or the **Key** of a keypad.
 
 <p align="center">
-  <img src="docs/images/keys-keypad.webp" alt="A keypad page: the digits 0 to 9, the decimal key, Delete, Stop, the Go key for the azimuth and the position" width="473">
+  <img src="docs/images/keys-keypad.webp" alt="A keypad page: the digits 0 to 9, the decimal key, Delete, Stream Deck's Previous Page key, the Go key for the azimuth and the position" width="473">
 </p>
 
 The full guide, with what each key text means and troubleshooting, is at [docs.nortif.com](https://docs.nortif.com/en/interfaces/integrations/stream-deck).

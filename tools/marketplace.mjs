@@ -142,7 +142,7 @@ png(
   W,
 );
 
-// Gallery 2: the keys, moving and ready, and a keypad.
+// Gallery 2: the keys, moving and ready, and a keypad (Go, then the same key as Stop while its move runs).
 {
   const s = 220;
   const row = (y, label, views) =>
@@ -160,6 +160,7 @@ png(
         { ...digit('7'), state: 'ready' },
         { ...digit('5'), state: 'ready' },
         { ...go, state: 'ready' },
+        { ...go, go: 'STOP', state: 'moving' },
       ])}`),
     'gallery-2-keys.png',
     W,

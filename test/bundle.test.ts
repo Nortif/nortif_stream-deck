@@ -126,6 +126,13 @@ test('keys show the Drive and send Preset, Bearing, Turn, Parking, Keypad and St
   host.send(event('keyUp', 'go', 7));
   await count('rotate', before + 1);
   assert.deepEqual(all('rotate').at(-1), { ch: 1, deg: 7 });
+  // While its move runs, Go is a Stop key: a press stops the Drive.
+  await host.waitFor(image('key-go', 'AZ | STOP | → 7°'));
+  const stops = all('stop').length;
+  host.send(event('keyDown', 'go', 7));
+  host.send(event('keyUp', 'go', 7));
+  await count('stop', stops + 1);
+  assert.equal(all('rotate').length, before + 1, 'no second move');
 
   // No key ever showed an alert, and the token is nowhere the plugin writes: messages to Stream Deck and its logs.
   assert.equal(host.received.filter((m) => m.event === 'showAlert').length, 0);
