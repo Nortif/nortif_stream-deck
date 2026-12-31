@@ -65,8 +65,12 @@ const MAX_UPDATES_PER_S = 4;
 export const HOLD_MS = 500;
 /** While a Turn key is held, the target is moved on this often... */
 export const REPEAT_MS = 500;
-/** ...and kept at least this far ahead of the antenna, so it never stops between two updates. */
-export const HOLD_LEAD_DEG = 10;
+/**
+ * ...and kept at least this far ahead of the antenna, so it never stops between two updates. A move leaves at most
+ * every 2 s per Drive (the mover's pacing): at a common rotator's 10°/s the lead must cover 20° plus the latency, or
+ * the Drive slows down before each new target (a 10° lead gave 3°/s on a 9.5°/s rotator). Release sends Stop at once.
+ */
+export const HOLD_LEAD_DEG = 30;
 /** A Turn key watches its rotator this long after a press: it must not turn the other way. */
 const GUARD_MS = 5_000;
 
@@ -89,6 +93,20 @@ function wrap360(n: number): number {
  * and null means the antenna is at its end. Without it, the Drive picks the side, and the key's guard watches.
  */
 export function turnTarget(
+  axis: 'az' | 'el',
+  position: number,
+  sign: 1 | -1,
+  step: number,
+  range: { lo: number; hi: number } | undefined,
+): number | null {
+  const t = rawTurnTarget(axis, position, sign, step, range);
+  // Hundredths, as the Drive reports positions: 59.09 - 30 is 29.090000000000003 in floating point.
+  if (t === null) return null;
+  const r = Math.round(t * 100) / 100;
+  return axis === 'az' ? r % 360 : r;
+}
+
+function rawTurnTarget(
   axis: 'az' | 'el',
   position: number,
   sign: 1 | -1,

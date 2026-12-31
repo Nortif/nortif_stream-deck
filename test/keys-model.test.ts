@@ -296,6 +296,12 @@ describe('turn targets', () => {
     assert.equal(turnTarget('el', 3, -1, 10, undefined), 0);
     assert.equal(turnTarget('el', 175, 1, 10, undefined), 180);
   });
+
+  it('sends hundredths of a degree, as the Drive reports them', () => {
+    assert.equal(turnTarget('el', 59.09, -1, 30, undefined), 29.09);
+    assert.equal(turnTarget('az', 1.34, -1, 30, undefined), 331.34);
+    assert.equal(turnTarget('az', 359.99, 1, 0.009, undefined), 0, '359.999° rounds to 0°, never 360°');
+  });
 });
 
 describe('key images', () => {

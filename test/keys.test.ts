@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { KeyView } from '../src/draw.ts';
 import { Hub } from '../src/hub.ts';
 import { type InspectorMessage, items, refresh } from '../src/inspector.ts';
-import { HOLD_MS, KeyController, type KeyText } from '../src/key.ts';
+import { HOLD_LEAD_DEG, HOLD_MS, KeyController, type KeyText } from '../src/key.ts';
 import type { ActionKind, KeySettings } from '../src/settings.ts';
 import { DRIVE, DRIVE_CONFIG, type Fake, STATION, sleep, startFake, TOKEN, waitFor } from './fake-control.ts';
 
@@ -265,6 +265,11 @@ describe('keys', () => {
     const moves = commands().filter((c) => c.name === 'rotate');
     assert.ok(moves.length >= 2, `${moves.length} moves while held`);
     assert.deepEqual(moves[0]?.args, { ch: 2, deg: 15 }, 'the elevation starts at 10°');
+    const lead = moves.slice(1).map((m) => (m.args as { deg: number }).deg);
+    assert.ok(
+      lead.some((deg) => deg >= 10 + HOLD_LEAD_DEG),
+      `a held key leads the antenna by ${HOLD_LEAD_DEG}°: ${lead.join(', ')}`,
+    );
     assert.equal(commands().at(-1)?.name, 'stop');
     assert.equal(k.host.alerts, 0);
   });
