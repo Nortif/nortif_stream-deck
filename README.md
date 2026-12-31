@@ -29,7 +29,7 @@
 
 - **Ready to use.** Installing the plugin adds the **Nortif** profile for your Stream Deck model, with three pages: **Overview** (the eight bearings around Stop, the arrows and the position), **Presets** (Stop, Parking, the arrows and your Drive's first five presets) and **Keypad**. The top right key shows the next page's icon and switches to it. Paste your token once and every key works.
 - **Preset** keys. Send the antenna to one of your Drive's presets with one press: by name, or by place (the Drive's 1st to 5th preset), so the key keeps working when you change a preset. The key shows the preset's icon, name and targets, and the rotators it moves.
-- **Bearing** keys. Send it to 0, 45, 90, 135, 180, 225, 270 or 315°, or to an azimuth and an elevation you type.
+- **Bearing** keys. Send it to 0, 45, 90, 135, 180, 225, 270 or 315°, or to an azimuth and an elevation you type, such as 330.2°. Give the key a **Name**, such as a city, and it shows the name under the bearing.
 - **Turn** keys. Left, right, up or down: a press turns one step, holding the key turns until you let go.
 - **A Stop key.** Stops every rotator of the Drive at once, and shows a white outline while one turns.
 - **A Parking key.** Sends the antenna to the Drive's parking position.

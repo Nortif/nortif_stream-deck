@@ -221,6 +221,23 @@ describe('keys', () => {
     assert.deepEqual(commands()[0]?.args, { ch: 1, deg: 90 });
   });
 
+  it('a named Bearing shows its name in place of the compass point and sends the exact bearing', async () => {
+    await hub.setToken(TOKEN);
+    const k = key('bearing', { ...drive, bearing: 'other', azimuth: '330.25', elevation: '10', name: '  Tokyo ' });
+    await live(k.controller);
+    assert.equal(field(k.controller.view(), 'value'), '330,3°');
+    assert.equal(field(k.controller.view(), 'point'), 'Tokyo');
+    await waitFor(() => k.desc().endsWith('330,3° | Tokyo'), 1000);
+    await k.controller.press();
+    await waitFor(() => commands().length === 1);
+    assert.deepEqual(commands()[0]?.args, {
+      targets: [
+        { ch: 1, deg: 330.25 },
+        { ch: 2, deg: 10 },
+      ],
+    });
+  });
+
   it("a key without its own Drive uses the account's only Drive", async () => {
     await hub.setToken(TOKEN);
     assert.deepEqual(hub.allKeysDrive(), drive);

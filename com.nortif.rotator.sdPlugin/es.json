@@ -93,6 +93,8 @@
       "stopHelp": "Detiene todos los rotores del Drive.",
       "bearing": "Rumbo",
       "other": "Otro…",
+      "keyName": "Nombre",
+      "keyNamePlaceholder": "p. ej. Tokio",
       "direction": "Sentido",
       "left": "Izquierda",
       "right": "Derecha",

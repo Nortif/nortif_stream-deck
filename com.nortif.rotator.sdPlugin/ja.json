@@ -93,6 +93,8 @@
       "stopHelp": "Drive のすべてのローテーターを停止します。",
       "bearing": "方位",
       "other": "その他…",
+      "keyName": "名前",
+      "keyNamePlaceholder": "例: 東京",
       "direction": "方向",
       "left": "左",
       "right": "右",

@@ -8,6 +8,7 @@ import { axisChannels, DriveInfo } from '../src/drive.ts';
 import { turnTarget } from '../src/key.ts';
 import { KeypadEntry, typedText } from '../src/keypad.ts';
 import {
+  bearingNameOf,
   bearingOf,
   directionOf,
   goAxisOf,
@@ -198,6 +199,17 @@ describe('settings', () => {
     assert.equal(bearingOf({ azimuth: '-1' }), null);
     assert.equal(bearingOf({ azimuth: '10', elevation: '181' }), null);
     assert.equal(bearingOf({ azimuth: 'x' }), null);
+  });
+
+  it('takes a name for the key: trimmed, at most 20 characters, none when empty', () => {
+    assert.equal(bearingNameOf({ name: ' Tokyo ' }), 'Tokyo');
+    assert.equal(bearingNameOf({ name: '   ' }), undefined);
+    assert.equal(bearingNameOf({}), undefined);
+    assert.equal(bearingNameOf({ name: 'Rio de Janeiro, Brazil!' }), 'Rio de Janeiro, Braz');
+    assert.equal(
+      bearingNameOf({ name: '東京都千代田区丸の内一丁目九番一号東京駅前広場' }),
+      '東京都千代田区丸の内一丁目九番一号東京駅',
+    );
   });
 
   it('takes one of the eight bearings, or Other with a typed azimuth', () => {

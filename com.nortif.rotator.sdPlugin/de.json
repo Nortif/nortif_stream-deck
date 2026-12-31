@@ -93,6 +93,8 @@
       "stopHelp": "Stoppt alle Rotoren des Drive.",
       "bearing": "Richtung",
       "other": "Andere …",
+      "keyName": "Name",
+      "keyNamePlaceholder": "z. B. Tokio",
       "direction": "Drehrichtung",
       "left": "Links",
       "right": "Rechts",

@@ -73,13 +73,24 @@ export function pageOf(settings: PageSettings): { to: PageName; page: number } |
 
 /**
  * Bearing: one of the eight bearings (`bearing`: "0" to "315"), or `other` with an azimuth typed as text (keys of
- * version 0.1 have only `azimuth`); an elevation typed as text; the azimuth rotator when the Drive has two.
+ * version 0.1 have only `azimuth`); an elevation typed as text; the azimuth rotator when the Drive has two; a name
+ * shown on the key (a city, a station).
  */
 export interface BearingSettings extends DriveSettings {
   bearing?: string;
   azimuth?: string;
   elevation?: string;
   rotator?: string;
+  name?: string;
+}
+
+/** The longest name a Bearing key keeps, in characters. */
+export const NAME_MAX = 20;
+
+/** The name a Bearing key shows: trimmed, at most NAME_MAX characters; undefined when empty. */
+export function bearingNameOf(settings: BearingSettings): string | undefined {
+  const name = [...(typeof settings.name === 'string' ? settings.name.trim() : '')].slice(0, NAME_MAX).join('').trim();
+  return name === '' ? undefined : name;
 }
 
 /** Turn: the direction, the step in degrees, the azimuth rotator when the Drive has two. */

@@ -93,6 +93,8 @@
       "stopHelp": "Stops every rotator of the Drive.",
       "bearing": "Bearing",
       "other": "Other…",
+      "keyName": "Name",
+      "keyNamePlaceholder": "e.g. Tokyo",
       "direction": "Direction",
       "left": "Left",
       "right": "Right",

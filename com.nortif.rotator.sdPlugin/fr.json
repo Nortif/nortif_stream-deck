@@ -93,6 +93,8 @@
       "stopHelp": "Arrête tous les rotors du Drive.",
       "bearing": "Direction",
       "other": "Autre…",
+      "keyName": "Nom",
+      "keyNamePlaceholder": "ex. Tokyo",
       "direction": "Sens",
       "left": "Gauche",
       "right": "Droite",

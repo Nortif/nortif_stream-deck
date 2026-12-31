@@ -57,8 +57,10 @@ export type KeyView = Base &
         kind: 'bearing';
         /** The big number: "45°". */
         value: string;
-        /** Under it: the compass point, and the elevation when one is set. */
+        /** Under it: the compass point, and the elevation when one is set; or the name the user gave the key. */
         point: string;
+        /** `point` is the user's name: drawn brighter, and it may shrink further before it is cut. */
+        named?: boolean;
         /** The azimuth, for the direction hint; none for an elevation-only bearing. */
         deg?: number;
         axis: string;
@@ -428,7 +430,9 @@ function body(view: KeyView): string {
         chips([view.axis], { left: true }) +
         (view.deg !== undefined ? hint(view.deg, accent) : '') +
         fitted(view.value, 'big', 0, 42, SIZE, ink, 36) +
-        (!dim && view.point ? fitted(view.point, 'word', PAD, 104, inner, COLORS.muted, 16) : '')
+        (!dim && view.point
+          ? fitted(view.point, 'word', PAD, 104, inner, view.named ? ink : COLORS.muted, view.named ? 14 : 16)
+          : '')
       );
     case 'turn': {
       const color = view.state === 'moving' ? COLORS.onPrimary : ink;

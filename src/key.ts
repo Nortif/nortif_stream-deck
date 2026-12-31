@@ -11,6 +11,7 @@ import { errorKey, type Hub } from './hub.ts';
 import { type KeypadEntry, type Typed, typedText } from './keypad.ts';
 import {
   type ActionKind,
+  bearingNameOf,
   bearingOf,
   directionOf,
   goAxisOf,
@@ -675,12 +676,15 @@ export class KeyController {
       }
       case 'bearing': {
         const target = bearingOf(this.#settings);
+        // A name (a city, a station) takes the place of the compass point and the elevation.
+        const name = bearingNameOf(this.#settings);
         if (target?.az === undefined) {
           return {
             ...base,
             kind: 'bearing',
             value: target?.el === undefined ? '—' : degrees(target.el, decimal),
-            point: '',
+            point: target ? (name ?? '') : '',
+            named: target !== null && name !== undefined,
             axis: 'EL',
           };
         }
@@ -690,7 +694,8 @@ export class KeyController {
           ...base,
           kind: 'bearing',
           value: degrees(target.az, decimal),
-          point: target.el === undefined ? point : `${point} · ${degrees(target.el, decimal)}`,
+          point: name ?? (target.el === undefined ? point : `${point} · ${degrees(target.el, decimal)}`),
+          named: name !== undefined,
           deg: target.az,
           axis: info && azCh !== undefined ? info.axisLabel(azCh) : 'AZ',
         };
