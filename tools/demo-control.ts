@@ -4,8 +4,10 @@
 //   node tools/demo-control.ts [port]          (default port 8787)
 //
 // Then start Stream Deck with the environment variable NORTIF_API_URL=http://127.0.0.1:<port> and paste the printed
-// test token in a key's settings.
+// test token in a key's settings. With NORTIF_DEMO_LOG=<file>, every command it receives is appended to that file, one
+// JSON line each (to check key presses on a real Stream Deck).
 
+import { appendFileSync } from 'node:fs';
 import { DRIVE_CONFIG, startFake, TOKEN } from '../test/fake-control.ts';
 
 const port = Number(process.argv[2] ?? 8787);
@@ -20,3 +22,14 @@ fake.state.speedDegS = 15;
 fake.state.position = 120;
 console.log(`Fake Nortif Control at ${fake.url}`);
 console.log(`Test token: ${TOKEN}`);
+
+const log = process.env.NORTIF_DEMO_LOG;
+if (log) {
+  let seen = 0;
+  setInterval(() => {
+    for (const c of fake.state.commands.slice(seen)) {
+      appendFileSync(log, `${JSON.stringify({ at: new Date(c.at).toISOString(), ...c.body })}\n`);
+    }
+    seen = fake.state.commands.length;
+  }, 200);
+}
