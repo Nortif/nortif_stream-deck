@@ -1,5 +1,5 @@
 {
-  "Description": "Move your antenna from Stream Deck: presets, bearings, turn keys, Parking, a keypad and Stop, with big live numbers on the keys. For Nortif Drive, through Nortif Control.",
+  "Description": "Move your antenna from Stream Deck: ready-made pages with bearings, turn keys, presets, a keypad and Stop, with big live numbers on the keys. For Nortif Drive, through Nortif Control.",
   "com.nortif.rotator.preset": {
     "Name": "Preset",
     "Tooltip": "Sends the antenna to one of the Drive's presets."
@@ -28,6 +28,10 @@
     "Name": "Position",
     "Tooltip": "Shows the antenna's live azimuth and elevation in big numbers."
   },
+  "com.nortif.rotator.page": {
+    "Name": "Next page",
+    "Tooltip": "Shows the next page of the Nortif profile."
+  },
   "Localization": {
     "key": {
       "setUp": "Set up",
@@ -53,7 +57,13 @@
       "pointS": "S",
       "pointSW": "SW",
       "pointW": "W",
-      "pointNW": "NW"
+      "pointNW": "NW",
+      "noPreset": "No such preset",
+      "pageOverview": "Overview",
+      "pageTurn": "Turn",
+      "pagePresets": "Presets",
+      "pageKeypad": "Keypad",
+      "onlyInControl": "Only in Nortif Control"
     },
     "pi": {
       "token": "API token",
@@ -73,7 +83,7 @@
       "drive": "Drive",
       "preset": "Preset",
       "choose": "Choose…",
-      "presetHelp": "Presets are set up in Nortif Control.",
+      "presetHelp": "Presets are set up in Nortif Control. A preset that follows a satellite or the Moon starts only in Nortif Control. By position, only fixed presets count.",
       "azimuth": "Azimuth",
       "elevation": "Elevation",
       "azimuthRange": "0 to 360°",
@@ -99,7 +109,12 @@
       "goKey": "Go",
       "axis": "Axis",
       "keypadHelp": "The keypad keys of one Stream Deck type one value; Go sends it.",
-      "positionHelp": "Shows the antenna's position. Pressing it does nothing."
+      "positionHelp": "Shows the antenna's position. Pressing it does nothing.",
+      "allKeys": "All keys",
+      "allKeysDrive": "All keys ({drive})",
+      "allKeysNone": "All keys",
+      "presetSlot": "Preset {n} of the Drive",
+      "pageHelp": "Shows the next page of the Nortif profile. The Drive above is used by every key without its own station and Drive."
     }
   }
 }

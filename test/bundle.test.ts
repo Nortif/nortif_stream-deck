@@ -134,9 +134,11 @@ test('keys show the Drive and send Preset, Bearing, Turn, Parking, Keypad and St
   await count('stop', stops + 1);
   assert.equal(all('rotate').length, before + 1, 'no second move');
 
-  // No key ever showed an alert, and the token is nowhere the plugin writes: messages to Stream Deck and its logs.
+  // No key ever showed an alert, and the token is nowhere the plugin writes: messages to Stream Deck and its logs. Only
+  // the global settings hold it (Stream Deck keeps them securely), written back with the Drive for all keys.
   assert.equal(host.received.filter((m) => m.event === 'showAlert').length, 0);
-  assert.ok(!JSON.stringify(host.received).includes(TOKEN));
+  const others = host.received.filter((m) => m.event !== 'setGlobalSettings');
+  assert.ok(!JSON.stringify(others).includes(TOKEN));
   const logs = join(dir, 'logs');
   const logText = existsSync(logs)
     ? readdirSync(logs)
@@ -144,4 +146,48 @@ test('keys show the Drive and send Preset, Bearing, Turn, Parking, Keypad and St
         .join('\n')
     : '';
   assert.ok(!logText.includes(TOKEN));
+});
+
+test('the keys of a bundled profile work without setup: the Drive for all keys, presets by position, Next page', async (t) => {
+  const fake = await startFake();
+  fake.state.config = structuredClone(DRIVE_CONFIG);
+  const host = await StreamDeckHost.start(dir, { NORTIF_API_URL: fake.url });
+  t.after(async () => {
+    host.close();
+    await fake.close();
+  });
+  const request = await host.waitFor((m) => m.event === 'getGlobalSettings');
+  host.send({ event: 'didReceiveGlobalSettings', id: request.id, payload: { settings: { token: TOKEN } } });
+
+  // The account has one Drive: the plugin keeps it as the Drive for all keys, next to the token.
+  const saved = await host.waitFor((m) => m.event === 'setGlobalSettings');
+  assert.deepEqual(saved.payload, { token: TOKEN, allKeys: `${STATION}:${DRIVE}` });
+
+  const keys = { preset: { preset: 'slot1' }, page: { to: 'presets', page: '1' } };
+  const event = (name: string, kind: keyof typeof keys, column: number) => ({
+    event: name,
+    action: `com.nortif.rotator.${kind}`,
+    context: `key-${kind}`,
+    device: DEVICE,
+    payload: { controller: 'Keypad', coordinates: { column, row: 0 }, isInMultiAction: false, settings: keys[kind] },
+  });
+  host.send(event('willAppear', 'preset', 0));
+  host.send(event('willAppear', 'page', 4));
+  const image = (context: string, text: string) => (m: Message) =>
+    m.event === 'setImage' && m.context === context && (svgOf(m).match(/<desc>([^<]*)</)?.[1] ?? '') === text;
+  await host.waitFor(image('key-preset', 'AZ | Europe | 45°'));
+  await host.waitFor(image('key-page', 'Presets'));
+
+  host.send(event('keyDown', 'page', 4));
+  host.send(event('keyUp', 'page', 4));
+  const switched = await host.waitFor((m) => m.event === 'switchToProfile');
+  assert.deepEqual(
+    { device: switched.device, payload: switched.payload },
+    { device: DEVICE, payload: { profile: 'profiles/Nortif', page: 1 } },
+  );
+
+  host.send(event('keyDown', 'preset', 0));
+  host.send(event('keyUp', 'preset', 0));
+  for (let i = 0; i < 100 && fake.state.commands.length === 0; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(fake.state.commands[0]?.body, { name: 'goto_preset', args: { preset: 'p1' } });
 });

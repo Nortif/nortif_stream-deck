@@ -3,7 +3,17 @@
 
 import { TOKENS_PAGE } from './control/api.ts';
 import { errorKey, type Hub } from './hub.ts';
-import { type ActionKind, BEARINGS, directionOf, type KeySettings, keypadKeyOf, STEPS } from './settings.ts';
+import {
+  type ActionKind,
+  ALL_KEYS,
+  BEARINGS,
+  directionOf,
+  driveRefText,
+  type KeySettings,
+  keypadKeyOf,
+  PRESET_SLOTS,
+  STEPS,
+} from './settings.ts';
 
 export type Item = {
   label: string;
@@ -22,13 +32,14 @@ export type InspectorMessage =
   | { event: 'error'; reason: string };
 
 /** Lists of the Drive, read from Nortif Control. */
-type DriveSource = 'getStations' | 'getDrives' | 'getPresets' | 'getRotators' | 'getParkingRotators';
+type DriveSource = 'getAllDrives' | 'getStations' | 'getDrives' | 'getPresets' | 'getRotators' | 'getParkingRotators';
 /** Fixed lists, in Stream Deck's language. */
 type FixedSource = 'getBearings' | 'getDirections' | 'getSteps' | 'getKeys' | 'getAxes';
 export type DataSource = DriveSource | FixedSource;
 
 const FIXED = new Set<string>(['getBearings', 'getDirections', 'getSteps', 'getKeys', 'getAxes']);
 const DATA_SOURCES = new Set<string>([
+  'getAllDrives',
   'getStations',
   'getDrives',
   'getPresets',
@@ -52,6 +63,9 @@ const ENGLISH: Record<string, string> = {
   'pi.goKey': 'Go',
   'pi.azimuth': 'Azimuth',
   'pi.elevation': 'Elevation',
+  'pi.allKeysDrive': 'All keys ({drive})',
+  'pi.allKeysNone': 'All keys',
+  'pi.presetSlot': 'Preset {n} of the Drive',
 };
 const POINT_KEYS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
@@ -107,28 +121,55 @@ export async function items(
 ): Promise<Item[]> {
   if (FIXED.has(source)) return fixedItems(source as FixedSource, text);
   if (!hub.account) return [];
+  // The Drive the key uses: its own, or the Drive for all keys.
+  const drive = hub.where(settings)?.drive;
   switch (source as DriveSource) {
-    case 'getStations':
-      return (await hub.stations(force)).map((s) => ({
-        label: s.callsign ? `${s.name} (${s.callsign})` : s.name,
-        value: s.id,
-      }));
+    case 'getAllDrives': {
+      // Every Drive of every station, for the Drive for all keys (global settings): "Home (N0CALL) · Tower".
+      const list: Item[] = [];
+      for (const s of await hub.stations(force)) {
+        const station = s.callsign ? `${s.name} (${s.callsign})` : s.name;
+        for (const d of await hub.drives(s.id, force)) {
+          list.push({ label: `${station} · ${d.name}`, value: driveRefText({ station: s.id, drive: d.id }) });
+        }
+      }
+      return list;
+    }
+    case 'getStations': {
+      const all = hub.allKeysDrive();
+      let name: string | undefined;
+      if (all) name = (await hub.drives(all.station, force)).find((d) => d.id === all.drive)?.name;
+      return [
+        {
+          label: name ? text('pi.allKeysDrive').replace('{drive}', name) : text('pi.allKeysNone'),
+          value: ALL_KEYS,
+        },
+        ...(await hub.stations(force)).map((s) => ({
+          label: s.callsign ? `${s.name} (${s.callsign})` : s.name,
+          value: s.id,
+        })),
+      ];
+    }
     case 'getDrives':
-      if (!settings.station) return [];
+      if (!settings.station || settings.station === ALL_KEYS) return [];
       return (await hub.drives(settings.station, force)).map((d) => ({ label: d.name, value: d.id }));
     case 'getPresets': {
-      if (!settings.drive) return [];
-      const info = await hub.drive(settings.drive, force);
-      return info.presets.map((p) => ({ label: p.label, value: p.id }));
+      const slots = Array.from({ length: PRESET_SLOTS }, (_, i) => ({
+        label: text('pi.presetSlot').replace('{n}', String(i + 1)),
+        value: `slot${i + 1}`,
+      }));
+      if (!drive) return slots;
+      const info = await hub.drive(drive, force);
+      return [...slots, ...info.presets.map((p) => ({ label: p.label, value: p.id }))];
     }
     case 'getRotators': {
-      if (!settings.drive) return [];
-      const info = await hub.drive(settings.drive, force);
+      if (!drive) return [];
+      const info = await hub.drive(drive, force);
       return info.azimuthRotators().map((r) => ({ label: r.name, value: String(r.ch) }));
     }
     case 'getParkingRotators': {
-      if (!settings.drive) return [];
-      const info = await hub.drive(settings.drive, force);
+      if (!drive) return [];
+      const info = await hub.drive(drive, force);
       return [
         { label: text('pi.allRotators'), value: 'all' },
         ...info.rotators.map((r) => ({ label: r.name, value: String(r.ch) })),
@@ -147,8 +188,8 @@ function fixedOf(kind: ActionKind): FixedSource[] {
 
 /** The Drive lists each kind of inspector shows. */
 function sourcesOf(kind: ActionKind, settings: KeySettings): DriveSource[] {
-  if (kind === 'keypad' && keypadKeyOf(settings) !== 'go') return [];
-  const sources: DriveSource[] = ['getStations', 'getDrives'];
+  if (kind === 'page' || (kind === 'keypad' && keypadKeyOf(settings) !== 'go')) return ['getAllDrives'];
+  const sources: DriveSource[] = ['getAllDrives', 'getStations', 'getDrives'];
   if (kind === 'preset') sources.push('getPresets');
   if (kind === 'parking') sources.push('getParkingRotators');
   if (kind === 'bearing' || kind === 'turn' || kind === 'keypad' || kind === 'position') sources.push('getRotators');
@@ -162,6 +203,17 @@ function rowsOf(
   drive: { elevation: boolean; rotators: number } | null,
 ): Record<string, boolean> {
   const several = (drive?.rotators ?? 1) > 1;
+  // The Drive select only for a key with its own station.
+  const own = { 'drive-item': !!settings.station && settings.station !== ALL_KEYS };
+  return { ...own, ...kindRows(kind, settings, drive, several) };
+}
+
+function kindRows(
+  kind: ActionKind,
+  settings: KeySettings,
+  drive: { elevation: boolean; rotators: number } | null,
+  several: boolean,
+): Record<string, boolean> {
   switch (kind) {
     case 'bearing': {
       const other = settings.bearing === 'other' || (settings.bearing === undefined && !!settings.azimuth);
@@ -212,8 +264,9 @@ export async function refresh(
     for (const source of sourcesOf(kind, settings)) {
       await send({ event: source, items: await items(hub, source, settings, force, text) });
     }
-    if (settings.drive && Object.keys(rows).length > 0 && sourcesOf(kind, settings).length > 0) {
-      const info = await hub.drive(settings.drive);
+    const where = hub.where(settings);
+    if (where && sourcesOf(kind, settings).includes('getRotators')) {
+      const info = await hub.drive(where.drive);
       const drive = { elevation: info.channels.el !== undefined, rotators: info.azimuthRotators().length };
       await send({ event: 'show', rows: rowsOf(kind, settings, drive) });
     }

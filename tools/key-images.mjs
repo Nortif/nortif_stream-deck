@@ -13,6 +13,7 @@ const KEYS = {
   parking: { ...ready, kind: 'parking', name: 'Parking', axes: ['AZ'], targets: '' },
   keypad: { ...ready, kind: 'keypad', key: 'digit', label: '1' },
   position: { ...ready, kind: 'position', az: '—' },
+  page: { ...ready, kind: 'next', to: 'presets', label: 'Next page' },
 };
 for (const [name, view] of Object.entries(KEYS)) {
   const out = `com.nortif.rotator.sdPlugin/imgs/keys/${name}.svg`;

@@ -15,6 +15,9 @@
     <sdpi-item label="__MSG_account__">
       <p id="account" class="note"></p>
     </sdpi-item>
+    <sdpi-item label="__MSG_allKeys__">
+      <sdpi-select setting="allKeys" global datasource="getAllDrives" hot-reload placeholder="__MSG_choose__"></sdpi-select>
+    </sdpi-item>
     <sdpi-item>
       <sdpi-button id="create" data-i18n="createToken"></sdpi-button>
       <sdpi-button id="refresh" data-i18n="refresh"></sdpi-button>
@@ -23,9 +26,9 @@
       <p id="error" class="note"></p>
     </sdpi-item>
     <sdpi-item label="__MSG_station__">
-      <sdpi-select setting="station" datasource="getStations" hot-reload placeholder="__MSG_choose__"></sdpi-select>
+      <sdpi-select setting="station" datasource="getStations" default="all" hot-reload placeholder="__MSG_choose__"></sdpi-select>
     </sdpi-item>
-    <sdpi-item label="__MSG_drive__">
+    <sdpi-item id="drive-item" label="__MSG_drive__" style="display: none">
       <sdpi-select setting="drive" datasource="getDrives" hot-reload placeholder="__MSG_choose__"></sdpi-select>
     </sdpi-item>
     <sdpi-item label="__MSG_bearing__">

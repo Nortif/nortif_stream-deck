@@ -122,8 +122,8 @@ const go = { kind: 'go', axis: 'AZ', value: '275°', go: 'GO' };
 // Thumbnail: name, line, three keys.
 png(
   page(`${logo}
-    ${text(120, 470, 'Antenna Rotator', 104, 700, C.text)}
-    ${text(124, 550, 'Turn your antenna from Stream Deck', 40, 500, C.muted)}
+    ${text(120, 470, 'Turn your antenna', 84, 700, C.text)}
+    ${text(124, 550, 'Ready pages: bearings, presets, keypad', 40, 500, C.muted)}
     ${text(124, 610, 'Big numbers you can read from across the room', 40, 500, C.muted)}
     ${text(124, 840, 'For Nortif Drive, through Nortif Control', 28, 600, C.blue)}
     ${key(1060, 330, 230, { ...europe, state: 'at' })}
@@ -133,14 +133,26 @@ png(
   W,
 );
 
-// Gallery 1: the app with the actions.
-png(
-  page(`${heading('Seven actions for your Nortif Drive', 'Presets, bearings, Turn, Stop, Parking, a keypad and the live position.')}
-    ${shot('overview.en.png', [655, 240, 709, 424], 120, 300, 1040)}
-    ${shot('overview.en.png', [1930, 90, 630, 590], 1240, 300, 560)}`),
-  'gallery-1-actions.png',
-  W,
-);
+// Gallery 1: the three pages of the Nortif profile, as the real Stream Deck app shows them.
+{
+  const KEYS = [655, 240, 709, 424];
+  const pages = [
+    ['Overview', 'keys-target.en.png'],
+    ['Presets', 'keys-presets.en.png'],
+    ['Keypad', 'keys-keypad.en.png'],
+  ];
+  png(
+    page(`${heading('Ready to use, three pages', 'Installing adds the Nortif profile. The top right key shows the next page and switches to it.')}
+      ${pages
+        .map(
+          ([label, file], i) =>
+            text(120 + i * 580, 360, label, 36, 600, C.text) + shot(file, KEYS, 120 + i * 580, 390, 540),
+        )
+        .join('')}`),
+    'gallery-1-pages.png',
+    W,
+  );
+}
 
 // Gallery 2: the keys, moving and ready, and a keypad (Go, then the same key as Stop while its move runs).
 {
@@ -170,10 +182,10 @@ png(
 // Gallery 3: set-up.
 png(
   page(`${heading('Set up in a minute', 'Paste your Nortif Control token once: every key uses it, and it stays on this computer.')}
-    ${text(120, 400, '1  Paste your API token', 38, 600, C.text)}
-    ${text(120, 480, '2  Choose the station and the Drive', 38, 600, C.text)}
-    ${text(120, 560, '3  Pick a preset or a bearing', 38, 600, C.text)}
-    ${shot('bearing.en.png', [620, 860, 775, 640], 1000, 290, 800)}`),
+    ${text(120, 400, '1  Install the plugin and its profile', 38, 600, C.text)}
+    ${text(120, 480, '2  Paste your API token', 38, 600, C.text)}
+    ${text(120, 560, '3  Every key moves your Drive', 38, 600, C.text)}
+    ${shot('page.en.png', [620, 860, 775, 378], 1000, 290, 800)}`),
   'gallery-3-setup.png',
   W,
 );

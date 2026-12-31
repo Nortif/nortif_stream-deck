@@ -13,6 +13,7 @@ import streamDeck, {
 import type { Hub } from '../hub.ts';
 import { isDataSource, items, type PiText, refresh } from '../inspector.ts';
 import { KeyController, type KeyText } from '../key.ts';
+import { profileFor } from '../profiles.ts';
 import type { ActionKind, KeySettings } from '../settings.ts';
 
 type Settings = KeySettings;
@@ -47,7 +48,16 @@ export class NortifAction extends SingletonAction<Settings> {
       new KeyController({
         kind: this.#kind,
         hub: this.#hub,
-        host: { setImage: (image) => action.setImage(image), showAlert: () => action.showAlert() },
+        host: {
+          setImage: (image) => action.setImage(image),
+          showAlert: () => action.showAlert(),
+          // Only to the plugin's own profile for this model (Stream Deck lets plugins switch to no other).
+          switchToPage: async (page) => {
+            const profile = profileFor(action.device.type);
+            if (!profile) throw new Error('No Nortif profile for this Stream Deck');
+            await streamDeck.profiles.switchToProfile(action.device.id, profile.name, page);
+          },
+        },
         settings: ev.payload.settings,
         translate,
         log: (m) => streamDeck.logger.warn(m),

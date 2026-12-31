@@ -18,7 +18,13 @@ const INFO = {
   devices: [{ id: DEVICE, name: 'Stream Deck', size: { columns: 5, rows: 3 }, type: 0 }],
 };
 
-export type Message = { event: string; context?: string; id?: string; payload?: Record<string, unknown> };
+export type Message = {
+  event: string;
+  context?: string;
+  id?: string;
+  device?: string;
+  payload?: Record<string, unknown>;
+};
 
 /** A server frame: final, text, unmasked. */
 function frame(text: string): Buffer {

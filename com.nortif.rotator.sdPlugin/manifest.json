@@ -1,12 +1,12 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.nortif.rotator",
-  "Name": "Antenna Rotator",
-  "Version": "0.2.0.0",
+  "Name": "Nortif",
+  "Version": "0.3.0.0",
   "Author": "Nortif",
-  "Description": "Move your antenna from Stream Deck: presets, bearings, turn keys, Parking, a keypad and Stop, with big live numbers on the keys. For Nortif Drive, through Nortif Control.",
+  "Description": "Move your antenna from Stream Deck: ready-made pages with bearings, turn keys, presets, a keypad and Stop, with big live numbers on the keys. For Nortif Drive, through Nortif Control.",
   "URL": "https://docs.nortif.com",
-  "Category": "Antenna Rotator",
+  "Category": "Nortif Components",
   "CategoryIcon": "imgs/plugin/category",
   "Icon": "imgs/plugin/icon",
   "CodePath": "bin/plugin.js",
@@ -126,6 +126,58 @@
           "Image": "imgs/keys/position"
         }
       ]
+    },
+    {
+      "UUID": "com.nortif.rotator.page",
+      "Name": "Next page",
+      "Icon": "imgs/actions/page",
+      "Tooltip": "Shows the next page of the Nortif profile.",
+      "PropertyInspectorPath": "ui/page.html",
+      "UserTitleEnabled": false,
+      "VisibleInActionsList": false,
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/page"
+        }
+      ]
+    }
+  ],
+  "Profiles": [
+    {
+      "Name": "profiles/Nortif",
+      "DeviceType": 0,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": false,
+      "AutoInstall": true
+    },
+    {
+      "Name": "profiles/Nortif XL",
+      "DeviceType": 2,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": false,
+      "AutoInstall": true
+    },
+    {
+      "Name": "profiles/Nortif Neo",
+      "DeviceType": 9,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": false,
+      "AutoInstall": true
+    },
+    {
+      "Name": "profiles/Nortif Plus",
+      "DeviceType": 7,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": false,
+      "AutoInstall": true
+    },
+    {
+      "Name": "profiles/Nortif Mini",
+      "DeviceType": 1,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": false,
+      "AutoInstall": true
     }
   ]
 }

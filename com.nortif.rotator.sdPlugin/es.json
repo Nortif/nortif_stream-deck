@@ -1,5 +1,5 @@
 {
-  "Description": "Mueve tu antena desde el Stream Deck: presets, rumbos, teclas de giro, Parking, un teclado y Parar, con números grandes en directo en las teclas. Para Nortif Drive, a través de Nortif Control.",
+  "Description": "Mueve tu antena desde el Stream Deck: páginas listas con rumbos, teclas de giro, presets, un teclado y Parar, con números grandes en directo en las teclas. Para Nortif Drive, a través de Nortif Control.",
   "com.nortif.rotator.preset": {
     "Name": "Preset",
     "Tooltip": "Lleva la antena a uno de los presets del Drive."
@@ -28,6 +28,10 @@
     "Name": "Posición",
     "Tooltip": "Muestra en directo el acimut y la elevación de la antena en números grandes."
   },
+  "com.nortif.rotator.page": {
+    "Name": "Página siguiente",
+    "Tooltip": "Muestra la página siguiente del perfil Nortif."
+  },
   "Localization": {
     "key": {
       "setUp": "Configurar",
@@ -53,7 +57,13 @@
       "pointS": "S",
       "pointSW": "SO",
       "pointW": "O",
-      "pointNW": "NO"
+      "pointNW": "NO",
+      "noPreset": "No existe ese preset",
+      "pageOverview": "Resumen",
+      "pageTurn": "Girar",
+      "pagePresets": "Presets",
+      "pageKeypad": "Teclado",
+      "onlyInControl": "Solo en Nortif Control"
     },
     "pi": {
       "token": "Token de API",
@@ -73,7 +83,7 @@
       "drive": "Drive",
       "preset": "Preset",
       "choose": "Elige…",
-      "presetHelp": "Los presets se configuran en Nortif Control.",
+      "presetHelp": "Los presets se configuran en Nortif Control. Un preset que sigue a un satélite o a la Luna solo se inicia en Nortif Control. Por posición solo cuentan los presets fijos.",
       "azimuth": "Acimut",
       "elevation": "Elevación",
       "azimuthRange": "0 a 360°",
@@ -99,7 +109,12 @@
       "goKey": "Ir",
       "axis": "Eje",
       "keypadHelp": "Las teclas del teclado de un Stream Deck escriben un valor; Ir lo envía.",
-      "positionHelp": "Muestra la posición de la antena. Pulsarla no hace nada."
+      "positionHelp": "Muestra la posición de la antena. Pulsarla no hace nada.",
+      "allKeys": "Todas las teclas",
+      "allKeysDrive": "Todas las teclas ({drive})",
+      "allKeysNone": "Todas las teclas",
+      "presetSlot": "Preset {n} del Drive",
+      "pageHelp": "Muestra la página siguiente del perfil Nortif. El Drive de arriba lo usa cada tecla que no tenga su propia estación y Drive."
     }
   }
 }

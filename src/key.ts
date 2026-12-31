@@ -16,8 +16,11 @@ import {
   goAxisOf,
   type KeySettings,
   keypadKeyOf,
+  type PageName,
+  pageOf,
   parkingRotatorOf,
   rotatorOf as pickedRotator,
+  presetSlotOf,
   stepOf,
   type TurnDirection,
 } from './settings.ts';
@@ -26,6 +29,8 @@ import {
 export interface KeyHost {
   setImage(image: string): Promise<void>;
   showAlert(): Promise<void>;
+  /** A Next page key: shows this page (from 0) of the plugin's profile for this Stream Deck. */
+  switchToPage?(page: number): Promise<void>;
 }
 
 /** Texts the keys draw, translated by the caller (Stream Deck's language). */
@@ -41,6 +46,8 @@ export type KeyText =
   | 'offline'
   | 'fault'
   | 'preset'
+  | 'noPreset'
+  | 'onlyInControl'
   | 'stop'
   | 'parking'
   | 'noParking'
@@ -54,7 +61,18 @@ export type KeyText =
   | 'pointS'
   | 'pointSW'
   | 'pointW'
-  | 'pointNW';
+  | 'pointNW'
+  | 'pageOverview'
+  | 'pageTurn'
+  | 'pagePresets'
+  | 'pageKeypad';
+
+const PAGE_TEXT: Record<PageName, KeyText> = {
+  overview: 'pageOverview',
+  turn: 'pageTurn',
+  presets: 'pagePresets',
+  keypad: 'pageKeypad',
+};
 
 const POINTS: KeyText[] = ['pointN', 'pointNE', 'pointE', 'pointSE', 'pointS', 'pointSW', 'pointW', 'pointNW'];
 
@@ -244,6 +262,10 @@ export class KeyController {
     this.#link = 'connecting';
     this.#online = undefined;
     this.#telemetry = undefined;
+    if (this.kind === 'page') {
+      this.#draw();
+      return;
+    }
     if (this.kind === 'keypad') {
       this.#entry = this.#hub.keypad(this.#device);
       if (keypadKeyOf(this.#settings) === 'go') this.#offEntry = this.#entry.onChange(() => this.#draw());
@@ -252,12 +274,13 @@ export class KeyController {
         return;
       }
     }
-    const { station, drive } = this.#settings;
+    const where = this.#hub.where(this.#settings);
     const account = this.#hub.account;
-    if (!account || !station || !drive || this.#hub.status.state === 'refused') {
+    if (!account || !where || this.#hub.status.state === 'refused') {
       this.#draw();
       return;
     }
+    const { station, drive } = where;
     const stream = account.stream(station);
     this.#unsubscribe = stream.subscribe((m) => this.#onLive(m, drive));
     this.#hub.drive(drive).then(
@@ -300,11 +323,11 @@ export class KeyController {
       this.kind === 'bearing' ||
       this.kind === 'turn' ||
       (this.kind === 'keypad' && keypadKeyOf(this.#settings) === 'go');
-    if (!moves) return;
-    const { station, drive } = this.#settings;
+    const where = this.#hub.where(this.#settings);
+    if (!moves || !where) return;
     const { az, el } = this.#channels(info);
-    if (!station || !drive || az === undefined) return;
-    this.#mover = this.#hub.mover(station, drive, az, el, (e) => this.#onMover(e));
+    if (az === undefined) return;
+    this.#mover = this.#hub.mover(where.station, where.drive, az, el, (e) => this.#onMover(e));
   }
 
   #onMover(e: MoverEvent): void {
@@ -323,13 +346,19 @@ export class KeyController {
   /** The key was pressed. */
   async press(): Promise<void> {
     if (this.kind === 'position') return;
+    if (this.kind === 'page') {
+      const page = pageOf(this.#settings);
+      if (!page || !this.#host.switchToPage) await this.#host.showAlert();
+      else await this.#host.switchToPage(page.page).catch(() => this.#host.showAlert());
+      return;
+    }
     if (this.#typingKey()) {
       const key = keypadKeyOf(this.#settings) as Typed;
       if (!this.#entry?.type(key)) await this.#host.showAlert();
       return;
     }
     const info = this.#info;
-    const { drive } = this.#settings;
+    const drive = this.#hub.where(this.#settings)?.drive;
     if (!info || !drive || !this.#hub.account) {
       await this.#host.showAlert();
       return;
@@ -340,8 +369,10 @@ export class KeyController {
           await this.#hub.stopDrive(drive);
           break;
         case 'preset': {
-          const preset = this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
+          const preset = this.#preset(info);
           if (!preset) throw new MoveError('bad_target', 'No preset set');
+          if (preset.follow)
+            throw new MoveError('bad_target', 'A preset that follows a target starts in Nortif Control');
           await this.#hub.preset(drive, preset.id);
           break;
         }
@@ -514,6 +545,11 @@ export class KeyController {
 
   /** What the key shows now. */
   view(): KeyView {
+    if (this.kind === 'page') {
+      const page = pageOf(this.#settings);
+      if (!page) return { kind: 'next', to: 'overview', label: '', state: 'message', message: this.#t('setUp') };
+      return { kind: 'next', to: page.to, label: this.#t(PAGE_TEXT[page.to]), state: 'ready' };
+    }
     if (this.kind === 'keypad' && keypadKeyOf(this.#settings) !== 'go') {
       const key = keypadKeyOf(this.#settings);
       if (!key) return { kind: 'keypad', key: 'digit', label: '', state: 'message', message: this.#t('setUp') };
@@ -526,7 +562,7 @@ export class KeyController {
     const status = this.#hub.status.state;
     if (status === 'none') return message('noToken');
     if (status === 'refused') return message('tokenRefused');
-    if (!this.#settings.station || !this.#settings.drive || !this.#configured()) return message('setUp');
+    if (!this.#hub.where(this.#settings) || !this.#configured()) return message('setUp');
     const link = LINK_TEXT[this.#link];
     if (link) return message(link);
     if (this.#infoError === 'forbidden' || this.#infoError === 'not_found') {
@@ -538,6 +574,12 @@ export class KeyController {
     if (!info || this.#online === undefined) return message('checking');
     if (this.kind === 'parking' && info.parkingPresets(parkingRotatorOf(this.#settings)).length === 0) {
       return message('noParking');
+    }
+    if (this.kind === 'preset') {
+      const preset = this.#preset(info);
+      if (!preset) return message('noPreset');
+      // Tracking a satellite or the Moon starts only with a signed-in session: a token cannot send it.
+      if (preset.follow) return message('onlyInControl');
     }
     const dir = directionOf(this.#settings);
     const needsEl =
@@ -559,10 +601,19 @@ export class KeyController {
         return keypadKeyOf(this.#settings) !== undefined;
       case 'preset':
         if (!this.#settings.preset) return false;
+        // A preset by position that the Drive lacks says so (noPreset); one by ID that is gone needs a new pick.
+        if (presetSlotOf(this.#settings) !== undefined) return true;
         return !this.#info || this.#info.preset(this.#settings.preset) !== undefined;
       default:
         return true;
     }
+  }
+
+  /** The key's preset: by position (1st to 5th of the Drive) or by ID. */
+  #preset(info: DriveInfo): Preset | undefined {
+    const slot = presetSlotOf(this.#settings);
+    if (slot !== undefined) return info.presetAt(slot);
+    return this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
   }
 
   #position(ch: Channel | undefined): number | undefined {
@@ -595,8 +646,7 @@ export class KeyController {
     const base = { state: 'ready' as const };
     switch (this.kind) {
       case 'preset': {
-        const preset: Preset | undefined =
-          info && this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
+        const preset: Preset | undefined = info ? this.#preset(info) : undefined;
         const category = preset?.category;
         const number = category && /^n[1-5]$/.test(category) ? Number(category.slice(1)) : undefined;
         return {
@@ -652,6 +702,10 @@ export class KeyController {
       }
       case 'stop':
         return { ...base, kind: 'stop', label: this.#t('stop').toLocaleUpperCase() };
+      case 'page': {
+        const to = pageOf(this.#settings)?.to ?? 'overview';
+        return { ...base, kind: 'next', to, label: this.#t(PAGE_TEXT[to]) };
+      }
       case 'position': {
         if (!info) return { ...base, kind: 'position', az: '—' };
         const { az, el } = this.#channels(info);
@@ -737,7 +791,7 @@ export class KeyController {
 
   #targets(info: DriveInfo): { targets: PresetTarget[]; azCh: Channel | undefined } {
     if (this.kind === 'preset') {
-      const preset = this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
+      const preset = this.#preset(info);
       return { targets: preset && !preset.follow ? preset.targets : [], azCh: info.channels.az };
     }
     if (this.kind === 'parking') {

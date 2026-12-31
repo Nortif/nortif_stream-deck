@@ -1,5 +1,5 @@
 // What all keys share: the account of the token in the global settings, what it may see (stations, Drives, their
-// configuration), one Mover per rotator, the commands that move a whole Drive (preset, Parking, Stop) and what the
+// configuration), the Drive for all keys, one Mover per rotator, the commands that move a whole Drive (preset, Parking, Stop) and what the
 // Keypad keys of each Stream Deck typed.
 
 import { Account } from './control/account.ts';
@@ -8,6 +8,7 @@ import type { StreamLog } from './control/live.ts';
 import { Mover, type MoverEvent } from './control/mover.ts';
 import { DriveInfo, type Preset } from './drive.ts';
 import { KeypadEntry } from './keypad.ts';
+import { type DriveRef, type DriveSettings, ownDriveOf, parseDriveRef } from './settings.ts';
 
 /** Where the token stands. */
 export type AccountStatus =
@@ -63,6 +64,10 @@ export class Hub {
   readonly #drives = new Map<string, Cached<DriveEntry[]>>();
   readonly #details = new Map<string, Cached<DriveInfo>>();
   readonly #keypads = new Map<string, KeypadEntry>();
+  /** The Drive for all keys chosen in the global settings. */
+  #chosen: DriveRef | undefined;
+  /** The account's only Drive, when it has one and none is chosen. */
+  #only: DriveRef | undefined;
 
   /** @param options.baseUrl for tests only */
   constructor(options: { log?: StreamLog; baseUrl?: string } = {}) {
@@ -86,6 +91,67 @@ export class Hub {
     }
   }
 
+  /** The Drive for all keys: the one chosen, or the account's only Drive. */
+  allKeysDrive(): DriveRef | undefined {
+    return this.#chosen ?? this.#only;
+  }
+
+  /** Whether the Drive for all keys was chosen (not just the account's only Drive). */
+  get allKeysChosen(): boolean {
+    return this.#chosen !== undefined;
+  }
+
+  /** The station and Drive a key uses: its own, or the Drive for all keys. */
+  where(settings: DriveSettings): DriveRef | undefined {
+    return ownDriveOf(settings) ?? this.allKeysDrive();
+  }
+
+  /** Uses this Drive for all keys ("station:drive" from the global settings; empty: none chosen). */
+  setAllKeysDrive(value: string | undefined): void {
+    const ref = parseDriveRef(value);
+    if (ref?.station === this.#chosen?.station && ref?.drive === this.#chosen?.drive) return;
+    this.#chosen = ref;
+    this.#changed();
+  }
+
+  /**
+   * Whether the Drive chosen for all keys is one this token can see; true when none is chosen or Nortif Control
+   * cannot be reached (a chosen Drive is only dropped when the account answers that it is not there).
+   */
+  async chosenVisible(): Promise<boolean> {
+    const chosen = this.#chosen;
+    if (!chosen || !this.account) return true;
+    try {
+      return (await this.drives(chosen.station)).some((d) => d.id === chosen.drive);
+    } catch (e) {
+      return !(e instanceof NortifApiError && (e.status === 403 || e.status === 404));
+    }
+  }
+
+  /**
+   * Finds the account's only Drive: with one Drive, keys need no setup. Called once the token is accepted.
+   * Returns it, or undefined when the account has none or several (or they cannot be read).
+   */
+  async findOnlyDrive(): Promise<DriveRef | undefined> {
+    const account = this.account;
+    let only: DriveRef | undefined;
+    try {
+      const found: DriveRef[] = [];
+      for (const s of await this.stations()) {
+        for (const d of await this.drives(s.id)) found.push({ station: s.id, drive: d.id });
+        if (found.length > 1) break;
+      }
+      only = found.length === 1 ? found[0] : undefined;
+    } catch (e) {
+      this.#log?.warn(`Listing the Drives failed: ${errorKey(e)}`);
+    }
+    if (account !== this.account) return undefined;
+    const changed = only?.drive !== this.#only?.drive || only?.station !== this.#only?.station;
+    this.#only = only;
+    if (changed && !this.#chosen) this.#changed();
+    return only;
+  }
+
   /** Uses this token from now on (the global settings changed). Checks it with Nortif Control. */
   async setToken(token: string | undefined): Promise<void> {
     const t = token?.trim() || undefined;
@@ -97,12 +163,13 @@ export class Hub {
     this.#stations = null;
     this.#drives.clear();
     this.#details.clear();
+    this.#only = undefined;
     const old = this.account;
     this.account = t ? new Account({ token: t, baseUrl: this.#baseUrl, log: this.#log }) : null;
     this.status = t ? { state: 'checking' } : { state: 'none' };
     this.#changed();
     await old?.close();
-    await this.check();
+    if ((await this.check()).state === 'ok') await this.findOnlyDrive();
   }
 
   /** Asks Nortif Control whose token this is. */

@@ -1,5 +1,5 @@
 {
-  "Description": "Déplacez votre antenne depuis le Stream Deck : préréglages, directions, touches de rotation, Parking, un pavé numérique et Stop, avec de grands chiffres en direct sur les touches. Pour Nortif Drive, via Nortif Control.",
+  "Description": "Déplacez votre antenne depuis le Stream Deck : des pages prêtes avec directions, touches de rotation, préréglages, un pavé numérique et Stop, avec de grands chiffres en direct sur les touches. Pour Nortif Drive, via Nortif Control.",
   "com.nortif.rotator.preset": {
     "Name": "Préréglage",
     "Tooltip": "Envoie l’antenne vers un des préréglages du Drive."
@@ -28,6 +28,10 @@
     "Name": "Position",
     "Tooltip": "Affiche en direct l'azimut et l'élévation de l'antenne en grands chiffres."
   },
+  "com.nortif.rotator.page": {
+    "Name": "Page suivante",
+    "Tooltip": "Affiche la page suivante du profil Nortif."
+  },
   "Localization": {
     "key": {
       "setUp": "Configurer",
@@ -53,7 +57,13 @@
       "pointS": "S",
       "pointSW": "SO",
       "pointW": "O",
-      "pointNW": "NO"
+      "pointNW": "NO",
+      "noPreset": "Préréglage introuvable",
+      "pageOverview": "Vue d'ensemble",
+      "pageTurn": "Rotation",
+      "pagePresets": "Préréglages",
+      "pageKeypad": "Pavé numérique",
+      "onlyInControl": "Seulement dans Nortif Control"
     },
     "pi": {
       "token": "Jeton d’API",
@@ -73,7 +83,7 @@
       "drive": "Drive",
       "preset": "Préréglage",
       "choose": "Choisir…",
-      "presetHelp": "Les préréglages se configurent dans Nortif Control.",
+      "presetHelp": "Les préréglages se configurent dans Nortif Control. Un préréglage qui suit un satellite ou la Lune ne démarre que dans Nortif Control. Par position, seuls les préréglages fixes comptent.",
       "azimuth": "Azimut",
       "elevation": "Élévation",
       "azimuthRange": "0 à 360°",
@@ -99,7 +109,12 @@
       "goKey": "Aller",
       "axis": "Axe",
       "keypadHelp": "Les touches du pavé numérique d'un Stream Deck saisissent une valeur ; Aller l'envoie.",
-      "positionHelp": "Affiche la position de l'antenne. L'appui ne fait rien."
+      "positionHelp": "Affiche la position de l'antenne. L'appui ne fait rien.",
+      "allKeys": "Toutes les touches",
+      "allKeysDrive": "Toutes les touches ({drive})",
+      "allKeysNone": "Toutes les touches",
+      "presetSlot": "Préréglage {n} du Drive",
+      "pageHelp": "Affiche la page suivante du profil Nortif. Le Drive ci-dessus sert à chaque touche qui n'a pas sa propre station et son propre Drive."
     }
   }
 }

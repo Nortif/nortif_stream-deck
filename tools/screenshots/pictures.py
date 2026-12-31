@@ -22,7 +22,8 @@ CROPS = {
     "keys-moving": KEYS,
     "keys-target": KEYS,
     "keys-keypad": KEYS,
-    **{name: SETTINGS for name in ("preset", "bearing", "turn", "parking", "stop", "position", "keypad")},
+    "keys-presets": KEYS,
+    **{name: SETTINGS for name in ("preset", "bearing", "turn", "parking", "stop", "position", "keypad", "page")},
 }
 
 

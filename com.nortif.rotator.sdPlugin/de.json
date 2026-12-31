@@ -1,5 +1,5 @@
 {
-  "Description": "Bewege deine Antenne mit dem Stream Deck: Presets, Richtungen, Drehtasten, Parken, ein Tastenfeld und Stopp, mit großen Live-Zahlen auf den Tasten. Für Nortif Drive, über Nortif Control.",
+  "Description": "Bewege deine Antenne mit dem Stream Deck: fertige Seiten mit Richtungen, Drehtasten, Presets, einem Tastenfeld und Stopp, mit großen Live-Zahlen auf den Tasten. Für Nortif Drive, über Nortif Control.",
   "com.nortif.rotator.preset": {
     "Name": "Preset",
     "Tooltip": "Fährt die Antenne zu einem Preset des Drive."
@@ -28,6 +28,10 @@
     "Name": "Position",
     "Tooltip": "Zeigt Azimut und Elevation der Antenne live in großen Zahlen."
   },
+  "com.nortif.rotator.page": {
+    "Name": "Nächste Seite",
+    "Tooltip": "Zeigt die nächste Seite des Nortif-Profils."
+  },
   "Localization": {
     "key": {
       "setUp": "Einrichten",
@@ -53,7 +57,13 @@
       "pointS": "S",
       "pointSW": "SW",
       "pointW": "W",
-      "pointNW": "NW"
+      "pointNW": "NW",
+      "noPreset": "Kein solches Preset",
+      "pageOverview": "Übersicht",
+      "pageTurn": "Drehen",
+      "pagePresets": "Presets",
+      "pageKeypad": "Tastenfeld",
+      "onlyInControl": "Nur in Nortif Control"
     },
     "pi": {
       "token": "API-Token",
@@ -73,7 +83,7 @@
       "drive": "Drive",
       "preset": "Preset",
       "choose": "Auswählen…",
-      "presetHelp": "Presets werden in Nortif Control eingerichtet.",
+      "presetHelp": "Presets werden in Nortif Control eingerichtet. Ein Preset, das einem Satelliten oder dem Mond folgt, startet nur in Nortif Control. Nach Position zählen nur feste Presets.",
       "azimuth": "Azimut",
       "elevation": "Elevation",
       "azimuthRange": "0 bis 360°",
@@ -99,7 +109,12 @@
       "goKey": "Los",
       "axis": "Achse",
       "keypadHelp": "Die Tastenfeld-Tasten eines Stream Deck geben einen Wert ein; Los sendet ihn.",
-      "positionHelp": "Zeigt die Position der Antenne. Drücken bewirkt nichts."
+      "positionHelp": "Zeigt die Position der Antenne. Drücken bewirkt nichts.",
+      "allKeys": "Alle Tasten",
+      "allKeysDrive": "Alle Tasten ({drive})",
+      "allKeysNone": "Alle Tasten",
+      "presetSlot": "Preset {n} des Drive",
+      "pageHelp": "Zeigt die nächste Seite des Nortif-Profils. Der Drive oben gilt für jede Taste ohne eigene Station und eigenen Drive."
     }
   }
 }

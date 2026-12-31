@@ -132,6 +132,15 @@ export class DriveInfo {
     return this.presets.find((p) => p.id === id);
   }
 
+  /**
+   * The n-th preset (from 1) in Nortif Control's order, counting only presets a key can send: Parking presets have
+   * their own key, and presets that follow a satellite or the Moon start only in Nortif Control (tracking needs a
+   * signed-in session, not a token).
+   */
+  presetAt(n: number): Preset | undefined {
+    return this.presets.filter((p) => !p.parking && !p.follow)[n - 1];
+  }
+
   rotator(ch: number): RotatorConfig | undefined {
     return this.rotators.find((r) => r.ch === ch);
   }

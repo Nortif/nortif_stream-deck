@@ -1,5 +1,5 @@
 {
-  "Description": "Stream Deck からアンテナを動かします: プリセット、方位、回転キー、パーキング、テンキー、停止。キーには大きな数字でライブ位置を表示します。Nortif Drive 用、Nortif Control 経由。",
+  "Description": "Stream Deck からアンテナを動かします：方位、回転キー、プリセット、テンキー、停止をそろえたページ付きで、キーには大きなライブ数値を表示。Nortif Control 経由で Nortif Drive に対応。",
   "com.nortif.rotator.preset": {
     "Name": "プリセット",
     "Tooltip": "アンテナを Drive のプリセットへ動かします。"
@@ -28,6 +28,10 @@
     "Name": "位置",
     "Tooltip": "アンテナの方位角と仰角を大きな数字でライブ表示します。"
   },
+  "com.nortif.rotator.page": {
+    "Name": "次のページ",
+    "Tooltip": "Nortif プロファイルの次のページを表示します。"
+  },
   "Localization": {
     "key": {
       "setUp": "設定が必要",
@@ -53,7 +57,13 @@
       "pointS": "南",
       "pointSW": "南西",
       "pointW": "西",
-      "pointNW": "北西"
+      "pointNW": "北西",
+      "noPreset": "プリセットなし",
+      "pageOverview": "概要",
+      "pageTurn": "回転",
+      "pagePresets": "プリセット",
+      "pageKeypad": "テンキー",
+      "onlyInControl": "Nortif Control のみ"
     },
     "pi": {
       "token": "API トークン",
@@ -73,7 +83,7 @@
       "drive": "Drive",
       "preset": "プリセット",
       "choose": "選択…",
-      "presetHelp": "プリセットは Nortif Control で設定します。",
+      "presetHelp": "プリセットは Nortif Control で設定します。衛星や月を追うプリセットは Nortif Control でのみ開始できます。位置で選ぶ場合は固定プリセットだけを数えます。",
       "azimuth": "方位角",
       "elevation": "仰角",
       "azimuthRange": "0〜360°",
@@ -99,7 +109,12 @@
       "goKey": "移動",
       "axis": "軸",
       "keypadHelp": "1 台の Stream Deck のテンキーで 1 つの値を入力し、移動で送ります。",
-      "positionHelp": "アンテナの位置を表示します。押しても何も起きません。"
+      "positionHelp": "アンテナの位置を表示します。押しても何も起きません。",
+      "allKeys": "すべてのキー",
+      "allKeysDrive": "すべてのキー（{drive}）",
+      "allKeysNone": "すべてのキー",
+      "presetSlot": "Drive のプリセット {n}",
+      "pageHelp": "Nortif プロファイルの次のページを表示します。上の Drive は、独自のステーションと Drive を持たないすべてのキーで使われます。"
     }
   }
 }

@@ -221,6 +221,102 @@ describe('keys', () => {
     assert.deepEqual(commands()[0]?.args, { ch: 1, deg: 90 });
   });
 
+  it("a key without its own Drive uses the account's only Drive", async () => {
+    await hub.setToken(TOKEN);
+    assert.deepEqual(hub.allKeysDrive(), drive);
+    const k = key('bearing', { bearing: '90' });
+    await live(k.controller);
+    await k.controller.press();
+    await waitFor(() => commands().length === 1);
+    assert.deepEqual(commands()[0]?.args, { ch: 1, deg: 90 });
+  });
+
+  it('the Drive for all keys is used by keys without their own; a key with its own keeps it', async () => {
+    await hub.setToken(TOKEN);
+    const all = key('stop', { station: 'all' });
+    const own = key('stop', drive);
+    await live(all.controller);
+    hub.setAllKeysDrive(`${STATION}:99999999-9999-4999-8999-999999999999`);
+    await waitFor(() => all.controller.view().message === '[notFound]');
+    await live(own.controller);
+    hub.setAllKeysDrive(undefined); // none chosen: the account's only Drive again
+    await live(all.controller);
+    assert.equal(hub.allKeysChosen, false);
+    // A chosen Drive this token cannot see is reported, so the plugin drops it; one it sees is kept.
+    hub.setAllKeysDrive(`${STATION}:99999999-9999-4999-8999-999999999999`);
+    assert.equal(await hub.chosenVisible(), false);
+    hub.setAllKeysDrive(`${STATION}:${DRIVE}`);
+    assert.equal(await hub.chosenVisible(), true);
+  });
+
+  it('Preset by position: the n-th preset of the Drive, Parking left out; a missing one says so', async () => {
+    await hub.setToken(TOKEN);
+    const second = key('preset', { preset: 'slot2' });
+    const third = key('preset', { preset: 'slot3' });
+    await live(second.controller);
+    assert.equal(field(second.controller.view(), 'name'), 'USA');
+    await waitFor(() => third.controller.view().message === '[noPreset]');
+    await second.controller.press();
+    assert.deepEqual(commands(), [{ name: 'goto_preset', args: { preset: 'p2' } }]);
+    await third.controller.press();
+    assert.equal(third.host.alerts, 1);
+    assert.equal(commands().length, 1);
+  });
+
+  it('a preset that follows a satellite starts only in Nortif Control, and is not counted by position', async () => {
+    const config = structuredClone(DRIVE_CONFIG);
+    config.presets.unshift({
+      id: 'p9',
+      name: 'ISS',
+      follow: { id: 's25544', az_ch: 1, el_ch: 2 },
+    } as unknown as (typeof config.presets)[number]);
+    fake.state.config = config;
+    await hub.setToken(TOKEN);
+    const follow = key('preset', { preset: 'p9' });
+    const first = key('preset', { preset: 'slot1' });
+    await waitFor(() => follow.controller.view().message === '[onlyInControl]');
+    await live(first.controller);
+    assert.equal(field(first.controller.view(), 'name'), 'Europe');
+    await follow.controller.press();
+    assert.equal(follow.host.alerts, 1);
+    assert.equal(fake.state.commands.length, 0);
+  });
+
+  it('a Next page key draws the page it goes to and shows that page', async () => {
+    const pages: number[] = [];
+    let alerts = 0;
+    const images: string[] = [];
+    const page = new KeyController({
+      kind: 'page',
+      hub,
+      host: {
+        setImage: async (image) => {
+          images.push(image);
+        },
+        showAlert: async () => {
+          alerts += 1;
+        },
+        switchToPage: async (n) => {
+          pages.push(n);
+        },
+      },
+      settings: { to: 'presets', page: '1' },
+      translate: (k: KeyText) => `[${k}]`,
+    });
+    keys.push(page);
+    // It needs no token.
+    assert.deepEqual(page.view(), { kind: 'next', to: 'presets', label: '[pagePresets]', state: 'ready' });
+    await waitFor(
+      () => descOf(Buffer.from(images.at(-1)?.split(',')[1] ?? '', 'base64').toString()) === '[pagePresets]',
+    );
+    await page.press();
+    assert.deepEqual(pages, [1]);
+    page.setSettings({});
+    await page.press();
+    assert.equal(alerts, 1);
+    assert.deepEqual(pages, [1]);
+  });
+
   it('Parking sends the Drive to its Parking preset and shows it reached', async () => {
     await hub.setToken(TOKEN);
     const k = key('parking', drive);
@@ -450,7 +546,10 @@ describe('property inspector', () => {
 
   it('without a token: only the account', async () => {
     const sent = await messages('preset', {});
-    assert.equal(sent.length, 1);
+    assert.deepEqual(
+      sent.map((m) => m.event),
+      ['account', 'show'],
+    );
     assert.equal(sent[0].event, 'account');
     assert.equal((sent[0] as { state: string }).state, 'none');
   });
@@ -460,7 +559,7 @@ describe('property inspector', () => {
     const sent = await messages('preset', { station: STATION, drive: DRIVE });
     assert.deepEqual(
       sent.map((m) => m.event),
-      ['account', 'getStations', 'getDrives', 'getPresets'],
+      ['account', 'show', 'getAllDrives', 'getStations', 'getDrives', 'getPresets'],
     );
     assert.deepEqual(sent[0], {
       event: 'account',
@@ -470,11 +569,26 @@ describe('property inspector', () => {
       tokensPage: 'https://staging-control.nortif.com/account/tokens',
     });
     assert.deepEqual(sent.slice(1), [
-      { event: 'getStations', items: [{ label: 'Home (N0CALL)', value: STATION }] },
+      // A key with its own station shows its Drive select.
+      { event: 'show', rows: { 'drive-item': true } },
+      { event: 'getAllDrives', items: [{ label: 'Home (N0CALL) · Tower', value: `${STATION}:${DRIVE}` }] },
+      {
+        event: 'getStations',
+        items: [
+          // The account has one Drive: it is the Drive for all keys.
+          { label: 'All keys (Tower)', value: 'all' },
+          { label: 'Home (N0CALL)', value: STATION },
+        ],
+      },
       { event: 'getDrives', items: [{ label: 'Tower', value: DRIVE }] },
       {
         event: 'getPresets',
         items: [
+          { label: 'Preset 1 of the Drive', value: 'slot1' },
+          { label: 'Preset 2 of the Drive', value: 'slot2' },
+          { label: 'Preset 3 of the Drive', value: 'slot3' },
+          { label: 'Preset 4 of the Drive', value: 'slot4' },
+          { label: 'Preset 5 of the Drive', value: 'slot5' },
           { label: 'Europe', value: 'p1' },
           { label: 'USA', value: 'p2' },
           { label: 'Park', value: 'p3' },
@@ -490,7 +604,13 @@ describe('property inspector', () => {
     assert.deepEqual(sent.at(-2), { event: 'getRotators', items: [{ label: 'Azimuth', value: '1' }] });
     assert.deepEqual(sent.at(-1), {
       event: 'show',
-      rows: { 'azimuth-item': true, 'elevation-item': true, 'bearing-help': true, 'rotator-item': false },
+      rows: {
+        'drive-item': true,
+        'azimuth-item': true,
+        'elevation-item': true,
+        'bearing-help': true,
+        'rotator-item': false,
+      },
     });
   });
 
@@ -511,11 +631,11 @@ describe('property inspector', () => {
     const sent = await messages('keypad', { key: '7' });
     assert.deepEqual(
       sent.map((m) => m.event),
-      ['account', 'getKeys', 'getAxes', 'show'],
+      ['account', 'getKeys', 'getAxes', 'show', 'getAllDrives'],
     );
-    assert.deepEqual(sent.at(-1), {
+    assert.deepEqual(sent.at(-2), {
       event: 'show',
-      rows: { 'go-items': false, 'axis-item': false, 'rotator-item': false },
+      rows: { 'drive-item': false, 'go-items': false, 'axis-item': false, 'rotator-item': false },
     });
   });
 
@@ -547,7 +667,7 @@ describe('property inspector', () => {
     const sent = await messages('preset', { station: STATION, drive: DRIVE });
     assert.deepEqual(
       sent.map((m) => m.event),
-      ['account'],
+      ['account', 'show'],
     );
   });
 });

@@ -31,6 +31,7 @@ test('the plugin UUID never changes once published, and every action UUID starts
       'com.nortif.rotator.parking',
       'com.nortif.rotator.keypad',
       'com.nortif.rotator.position',
+      'com.nortif.rotator.page',
     ],
   );
 });

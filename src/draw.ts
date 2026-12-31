@@ -76,6 +76,13 @@ export type KeyView = Base &
         /** GO, or STOP while the key's move runs. */
         go: string;
       }
+    | {
+        kind: 'next';
+        /** The page it goes to: its icon is drawn. */
+        to: 'overview' | 'turn' | 'presets' | 'keypad';
+        /** The page's name, in the image's description only. */
+        label: string;
+      }
   );
 
 export type KeyKind = KeyView['kind'];
@@ -331,6 +338,46 @@ function outline(color: string, width: number): string {
   return `<rect x="${h}" y="${h}" width="${SIZE - width}" height="${SIZE - width}" rx="${18 - h}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
 }
 
+/** The icon of a page of the plugin's profiles, `size` px square at (x, y): compass, four arrows, star, keypad. */
+function pageIcon(
+  to: 'overview' | 'turn' | 'presets' | 'keypad',
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+): string {
+  if (to === 'overview') return icon('bearing', x, y, size, color);
+  if (to === 'presets') return icon('star', x, y, size, color);
+  if (to === 'keypad') {
+    const d = size / 3;
+    const dots: string[] = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        dots.push(
+          `<rect x="${r1(x + c * d + d * 0.2)}" y="${r1(y + r * d + d * 0.2)}" width="${r1(d * 0.6)}" height="${r1(d * 0.6)}" rx="4" fill="${color}"/>`,
+        );
+      }
+    }
+    return dots.join('');
+  }
+  // Turn: four small triangles round the centre.
+  const m = size / 2;
+  const e = size * 0.14;
+  const a = size * 0.12;
+  const at: [Direction, number, number][] = [
+    ['up', m, e],
+    ['down', m, size - e],
+    ['left', e, m],
+    ['right', size - e, m],
+  ];
+  return at
+    .map(([dir, cx, cy]) => {
+      const pts = TRIANGLES[dir].map(([px, py]) => `${r1(x + cx + px * a)},${r1(y + cy + py * a)}`).join(' ');
+      return `<polygon points="${pts}" fill="${color}" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+    })
+    .join('');
+}
+
 // ------------------------------------------------------------------ keys
 
 function background(view: KeyView): string {
@@ -420,6 +467,15 @@ function body(view: KeyView): string {
         );
       }
       return line(view.label, 'digit', 0, view.key === 'decimal' ? 4 : 22, SIZE, COLORS.text);
+    case 'next':
+      // The page it goes to, and a chevron under it. The name is for the description only.
+      drawn.push(view.label);
+      return (
+        pageIcon(view.to, 36, 24, 72, dim ? COLORS.ring : COLORS.primary) +
+        (dim
+          ? ''
+          : `<path d="M68 104L76 112L68 120" fill="none" stroke="${COLORS.muted}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`)
+      );
     case 'go': {
       const color = COLORS.onPrimary;
       const red = view.invalid || view.state === 'moving';
