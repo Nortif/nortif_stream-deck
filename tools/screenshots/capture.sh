@@ -50,3 +50,5 @@ for lang in "$@"; do
   to_page 3 "keys-keypad.$lang"
   settings keypad 4 1
 done
+# Leave the machine in English (Stream Deck follows the Windows display language).
+vm run language en-US
