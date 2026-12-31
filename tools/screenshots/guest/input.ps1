@@ -1,5 +1,5 @@
 # Mouse and keyboard input on the desktop, one command a line from C:\work\input.txt (run it in the signed-in session):
-#   max | click X Y | drag X1 Y1 X2 Y2 | scroll X Y DELTA | type TEXT | key NAME (enter, tab, esc, bksp, del, ctrla) | wait MS
+#   max | click X Y | drag X1 Y1 X2 Y2 | scroll X Y DELTA | type TEXT | key NAME (enter, tab, esc, bksp, del, up, down, ctrla) | wait MS
 Add-Type -Namespace W -Name I -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, System.IntPtr e);
@@ -14,7 +14,7 @@ Add-Type -AssemblyName System.Windows.Forms
 [void][W.I]::SetThreadExecutionState(0x80000002)
 function Move-To($x, $y) { [void][W.I]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 80 }
 function Send-Button($down, $up) { [W.I]::mouse_event($down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W.I]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero) }
-$vk = @{ enter = 0x0D; tab = 0x09; esc = 0x1B; bksp = 0x08; del = 0x2E }
+$vk = @{ enter = 0x0D; tab = 0x09; esc = 0x1B; bksp = 0x08; del = 0x2E; up = 0x26; down = 0x28 }
 foreach ($line in Get-Content C:\work\input.txt) {
   $a = $line -split ' ', 2; $p = if ($a.Count -gt 1) { $a[1] } else { '' }; $n = $p -split ' ' | ForEach-Object { $_ -as [int] }
   switch ($a[0]) {
