@@ -52,7 +52,7 @@ jobs:
         run: |
           unzip -Z1 dist/com.nortif.rotator.streamDeckPlugin > "$RUNNER_TEMP/files.txt"
           cat "$RUNNER_TEMP/files.txt"
-          bad=$(grep -v -E '^com\.nortif\.rotator\.sdPlugin/(manifest\.json|bin/plugin\.js|bin/package\.json|bin/plugin\.js\.LEGAL\.txt|imgs/.+\.(svg|png)|ui/[a-z0-9-]+\.(html|js|css)|ui/sdpi-components\.LICENSE\.txt|[a-z]{2}(_[A-Z]{2})?\.json)$' "$RUNNER_TEMP/files.txt" || true)
+          bad=$(grep -v -E '^com\.nortif\.rotator\.sdPlugin/(manifest\.json|bin/plugin\.js|bin/package\.json|bin/plugin\.js\.LEGAL\.txt|imgs/.+\.(svg|png)|ui/[a-z0-9-]+\.(html|js|css)|ui/sdpi-components\.LICENSE\.txt|(fonts|icons)\.LICENSE\.txt|[a-z]{2}(_[A-Z]{2})?\.json)$' "$RUNNER_TEMP/files.txt" || true)
           if [ -n "$bad" ]; then echo "Not allowed in the plugin file:"; echo "$bad"; exit 1; fi
           for f in manifest.json bin/plugin.js imgs/plugin/icon.png imgs/plugin/icon@2x.png ui/i18n.js ui/sdpi-components.js en.json de.json es.json fr.json ja.json; do
             grep -qx "com.nortif.rotator.sdPlugin/$f" "$RUNNER_TEMP/files.txt" || { echo "Missing: $f"; exit 1; }
