@@ -41,3 +41,6 @@ Thumbs.db
 
 # Raw screenshots (tools/screenshots/capture.sh); the guide keeps the cropped pictures
 tools/screenshots/pictures/
+
+# Elgato Marketplace submission (release file, texts, media, the owner's video): kept local
+marketplace/
