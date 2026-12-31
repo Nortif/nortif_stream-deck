@@ -1,5 +1,6 @@
 // What the keys need from a Drive's configuration (`config` of GET /v1/devices/{id}): its rotators, which one turns
-// the azimuth and which the elevation, and its presets. Same rules as the Home Assistant integration.
+// the azimuth and which the elevation, its presets (icon, Parking) and the rotators' ranges. Same rules as the Home
+// Assistant integration.
 
 import type { Channel, DeviceDetail, Telemetry } from './control/api.ts';
 import { rotatorOf } from './control/live.ts';
@@ -12,6 +13,12 @@ export interface RotatorConfig {
   name: string;
   role: string | undefined;
   deadBandDeg: number;
+  /**
+   * Where the rotator may go, from its configuration: the operational limits (`op_limits`, else `limits`) of a
+   * configuration with signed limits (config v11 and later, `limits.signed`); unwrapped azimuths on an azimuth
+   * rotator (-165 to 251, 0 to 450), the lower and upper end on an elevation rotator. Undefined when unknown.
+   */
+  range?: { lo: number; hi: number };
 }
 
 export interface PresetTarget {
@@ -26,6 +33,10 @@ export interface Preset {
   targets: PresetTarget[];
   /** A preset that follows something (a heading or an object) instead of fixed targets. */
   follow: boolean;
+  /** Its icon: a category of the icon set (`dx`, `home`...) or a number icon (`n1` to `n5`). */
+  category: string | undefined;
+  /** The Parking preset of its rotators (config v10 `parking`; before it, the category `parking`). */
+  parking: boolean;
 }
 
 export interface AxisChannels {
@@ -70,9 +81,20 @@ export class DriveInfo {
         name: typeof r.name === 'string' && r.name ? r.name : `Rotator ${r.ch}`,
         role: typeof r.role === 'string' ? r.role : undefined,
         deadBandDeg: Math.max(1, typeof r.dead_band_deg === 'number' ? r.dead_band_deg : 0),
+        range: DriveInfo.#range(r),
       });
     }
     return list;
+  }
+
+  static #range(r: Record<string, unknown>): { lo: number; hi: number } | undefined {
+    const limits = record(r.limits);
+    if (limits?.signed !== true) return undefined;
+    const pick = (l: Record<string, unknown> | undefined) =>
+      l && typeof l.ccw_deg === 'number' && typeof l.cw_deg === 'number' && l.ccw_deg < l.cw_deg
+        ? { lo: l.ccw_deg, hi: l.cw_deg }
+        : undefined;
+    return pick(record(r.op_limits)) ?? pick(limits);
   }
 
   static #presets(items: unknown): Preset[] {
@@ -93,11 +115,14 @@ export class DriveInfo {
           targets.push({ ch: target.ch, deg: target.deg });
         }
       }
+      const category = typeof p.category === 'string' && p.category ? p.category : undefined;
       list.push({
         id,
         label: n === 1 ? name : `${name} (${n})`,
         targets,
         follow: p.follow !== undefined && !!p.follow,
+        category,
+        parking: p.parking === true || category === 'parking',
       });
     }
     return list;
@@ -114,6 +139,27 @@ export class DriveInfo {
   /** Rotators that can turn an azimuth: every enabled rotator that is not the elevation rotator. */
   azimuthRotators(): RotatorConfig[] {
     return this.rotators.filter((r) => r.ch !== this.channels.el);
+  }
+
+  /** The short name of a rotator's axis on the keys: AZ, EL; AZ 1 and AZ 2 when the Drive has two azimuth rotators. */
+  axisLabel(ch: Channel): string {
+    if (ch === this.channels.el) return 'EL';
+    return this.azimuthRotators().length > 1 ? `AZ ${ch}` : 'AZ';
+  }
+
+  /** The axes a preset moves, azimuth first: ["AZ", "EL"]. */
+  presetAxes(preset: Preset): string[] {
+    const chs = [...new Set(preset.targets.map((t) => t.ch))].sort((a, b) =>
+      a === this.channels.el ? 1 : b === this.channels.el ? -1 : a - b,
+    );
+    return chs.map((ch) => this.axisLabel(ch));
+  }
+
+  /** The Parking presets with fixed targets: every one, or those that move rotator `ch`. */
+  parkingPresets(ch?: Channel): Preset[] {
+    return this.presets.filter(
+      (p) => p.parking && !p.follow && p.targets.length > 0 && (ch === undefined || p.targets.some((t) => t.ch === ch)),
+    );
   }
 
   /** The preset's azimuth: its target on the azimuth rotator, if it has one. */

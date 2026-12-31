@@ -1,16 +1,32 @@
 {
-  "Description": "Stream Deck からアンテナを動かします。プリセット、方位、停止に対応し、キーにライブの位置を表示します。Nortif Drive 用、Nortif Control 経由。",
+  "Description": "Stream Deck からアンテナを動かします: プリセット、方位、回転キー、パーキング、テンキー、停止。キーには大きな数字でライブ位置を表示します。Nortif Drive 用、Nortif Control 経由。",
   "com.nortif.rotator.preset": {
     "Name": "プリセット",
     "Tooltip": "アンテナを Drive のプリセットへ動かします。"
   },
   "com.nortif.rotator.bearing": {
     "Name": "方位",
-    "Tooltip": "アンテナを指定した方位角と仰角へ動かします。"
+    "Tooltip": "アンテナを方位へ向けます: 0、45、90 … 315 度、または入力した方位。必要なら仰角も。"
+  },
+  "com.nortif.rotator.turn": {
+    "Name": "回転",
+    "Tooltip": "アンテナを左右・上下に回します。1 回押すと 1 ステップ、押し続けると回り続けます。"
   },
   "com.nortif.rotator.stop": {
     "Name": "停止",
     "Tooltip": "アンテナを停止します。"
+  },
+  "com.nortif.rotator.parking": {
+    "Name": "パーキング",
+    "Tooltip": "アンテナを Drive のパーキングプリセットへ向けます。"
+  },
+  "com.nortif.rotator.keypad": {
+    "Name": "テンキー",
+    "Tooltip": "テンキーの 1 キー: 数字、小数点、削除、または入力した方位を送る移動。"
+  },
+  "com.nortif.rotator.position": {
+    "Name": "位置",
+    "Tooltip": "アンテナの方位角と仰角を大きな数字でライブ表示します。"
   },
   "Localization": {
     "key": {
@@ -24,9 +40,21 @@
       "offline": "Drive オフライン",
       "fault": "故障",
       "preset": "プリセット",
-      "bearing": "方位",
       "stop": "停止",
-      "north": "北"
+      "parking": "パーキング",
+      "noParking": "パーキングなし",
+      "noElevation": "仰角なし",
+      "go": "移動",
+      "sent": "送信済み",
+      "decimal": ".",
+      "pointN": "北",
+      "pointNE": "北東",
+      "pointE": "東",
+      "pointSE": "南東",
+      "pointS": "南",
+      "pointSW": "南西",
+      "pointW": "西",
+      "pointNW": "北西"
     },
     "pi": {
       "token": "API トークン",
@@ -53,7 +81,26 @@
       "elevationRange": "0〜180°",
       "rotator": "ローテーター",
       "bearingHelp": "片方の欄を空にすると、もう一方の軸だけを動かします。",
-      "stopHelp": "Drive のすべてのローテーターを停止します。"
+      "stopHelp": "Drive のすべてのローテーターを停止します。",
+      "bearing": "方位",
+      "other": "その他…",
+      "direction": "方向",
+      "left": "左",
+      "right": "右",
+      "up": "上",
+      "down": "下",
+      "step": "ステップ",
+      "turnHelp": "押す: 1 ステップ。押し続ける: 離すまで回ります。上と下には仰角ローテーターが必要です。",
+      "rotators": "ローテーター",
+      "allRotators": "すべてのローテーター",
+      "parkingHelp": "パーキングプリセットは Nortif Control で設定します。",
+      "key": "キー",
+      "decimalKey": "小数点",
+      "deleteKey": "削除",
+      "goKey": "移動",
+      "axis": "軸",
+      "keypadHelp": "1 台の Stream Deck のテンキーで 1 つの値を入力し、移動で送ります。",
+      "positionHelp": "アンテナの位置を表示します。押しても何も起きません。"
     }
   }
 }

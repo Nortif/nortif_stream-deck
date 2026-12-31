@@ -2,9 +2,8 @@
 // `{ event, items: [{ label, value }] }`). No Stream Deck import here, so it can be tested.
 
 import { TOKENS_PAGE } from './control/api.ts';
-import type { KeyKind } from './draw.ts';
 import { errorKey, type Hub } from './hub.ts';
-import type { BearingSettings, PresetSettings } from './settings.ts';
+import { type ActionKind, BEARINGS, directionOf, type KeySettings, keypadKeyOf, STEPS } from './settings.ts';
 
 export type Item = {
   label: string;
@@ -16,15 +15,76 @@ export type Item = {
 export type InspectorMessage =
   /** The account of the token, and the Nortif Control page where tokens are created. */
   | { event: 'account'; state: string; name?: string; callsign?: string | null; tokensPage: string }
-  | { event: 'getStations' | 'getDrives' | 'getPresets' | 'getRotators'; items: Item[] }
-  /** What the Drive offers: an elevation rotator, more than one azimuth rotator. */
-  | { event: 'drive'; elevation: boolean; rotators: number }
+  | { event: DataSource; items: Item[] }
+  /** Which rows the inspector shows, by element ID: what the Drive offers and what the key's settings need. */
+  | { event: 'show'; rows: Record<string, boolean> }
   /** Why a list could not be read: unauthorized, unreachable... */
   | { event: 'error'; reason: string };
 
-export type DataSource = 'getStations' | 'getDrives' | 'getPresets' | 'getRotators';
+/** Lists of the Drive, read from Nortif Control. */
+type DriveSource = 'getStations' | 'getDrives' | 'getPresets' | 'getRotators' | 'getParkingRotators';
+/** Fixed lists, in Stream Deck's language. */
+type FixedSource = 'getBearings' | 'getDirections' | 'getSteps' | 'getKeys' | 'getAxes';
+export type DataSource = DriveSource | FixedSource;
 
-const DATA_SOURCES = new Set<string>(['getStations', 'getDrives', 'getPresets', 'getRotators']);
+const FIXED = new Set<string>(['getBearings', 'getDirections', 'getSteps', 'getKeys', 'getAxes']);
+const DATA_SOURCES = new Set<string>([
+  'getStations',
+  'getDrives',
+  'getPresets',
+  'getRotators',
+  'getParkingRotators',
+  ...FIXED,
+]);
+
+/** A text of the plugin's `Localization` in Stream Deck's language: `pi.left`, `key.pointNE`. */
+export type PiText = (path: `pi.${string}` | `key.${string}`) => string;
+
+const ENGLISH: Record<string, string> = {
+  'pi.allRotators': 'All rotators',
+  'pi.other': 'Other…',
+  'pi.left': 'Left',
+  'pi.right': 'Right',
+  'pi.up': 'Up',
+  'pi.down': 'Down',
+  'pi.decimalKey': 'Decimal separator',
+  'pi.deleteKey': 'Delete',
+  'pi.goKey': 'Go',
+  'pi.azimuth': 'Azimuth',
+  'pi.elevation': 'Elevation',
+};
+const POINT_KEYS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+/** English texts, for tests and when no translation is given. */
+export const englishText: PiText = (path) =>
+  ENGLISH[path] ?? (path.startsWith('key.point') ? path.slice('key.point'.length) : path);
+
+/** The fixed lists of the inspectors. */
+function fixedItems(source: FixedSource, text: PiText): Item[] {
+  switch (source) {
+    case 'getBearings':
+      return [
+        ...BEARINGS.map((b, i) => ({ label: `${b}°  ${text(`key.point${POINT_KEYS[i] ?? 'N'}`)}`, value: String(b) })),
+        { label: text('pi.other'), value: 'other' },
+      ];
+    case 'getDirections':
+      return (['left', 'right', 'up', 'down'] as const).map((d) => ({ label: text(`pi.${d}`), value: d }));
+    case 'getSteps':
+      return STEPS.map((n) => ({ label: `${n}°`, value: String(n) }));
+    case 'getKeys':
+      return [
+        ...['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => ({ label: d, value: d })),
+        { label: text('pi.decimalKey'), value: 'decimal' },
+        { label: text('pi.deleteKey'), value: 'delete' },
+        { label: text('pi.goKey'), value: 'go' },
+      ];
+    case 'getAxes':
+      return [
+        { label: text('pi.azimuth'), value: 'azimuth' },
+        { label: text('pi.elevation'), value: 'elevation' },
+      ];
+  }
+}
 
 export function isDataSource(event: unknown): event is DataSource {
   return typeof event === 'string' && DATA_SOURCES.has(event);
@@ -41,11 +101,13 @@ export function accountMessage(hub: Hub): InspectorMessage {
 export async function items(
   hub: Hub,
   source: DataSource,
-  settings: PresetSettings & BearingSettings,
+  settings: KeySettings,
   force = false,
+  text: PiText = englishText,
 ): Promise<Item[]> {
+  if (FIXED.has(source)) return fixedItems(source as FixedSource, text);
   if (!hub.account) return [];
-  switch (source) {
+  switch (source as DriveSource) {
     case 'getStations':
       return (await hub.stations(force)).map((s) => ({
         label: s.callsign ? `${s.name} (${s.callsign})` : s.name,
@@ -64,6 +126,68 @@ export async function items(
       const info = await hub.drive(settings.drive, force);
       return info.azimuthRotators().map((r) => ({ label: r.name, value: String(r.ch) }));
     }
+    case 'getParkingRotators': {
+      if (!settings.drive) return [];
+      const info = await hub.drive(settings.drive, force);
+      return [
+        { label: text('pi.allRotators'), value: 'all' },
+        ...info.rotators.map((r) => ({ label: r.name, value: String(r.ch) })),
+      ];
+    }
+  }
+}
+
+/** The fixed lists each kind of inspector shows. */
+function fixedOf(kind: ActionKind): FixedSource[] {
+  if (kind === 'bearing') return ['getBearings'];
+  if (kind === 'turn') return ['getDirections', 'getSteps'];
+  if (kind === 'keypad') return ['getKeys', 'getAxes'];
+  return [];
+}
+
+/** The Drive lists each kind of inspector shows. */
+function sourcesOf(kind: ActionKind, settings: KeySettings): DriveSource[] {
+  if (kind === 'keypad' && keypadKeyOf(settings) !== 'go') return [];
+  const sources: DriveSource[] = ['getStations', 'getDrives'];
+  if (kind === 'preset') sources.push('getPresets');
+  if (kind === 'parking') sources.push('getParkingRotators');
+  if (kind === 'bearing' || kind === 'turn' || kind === 'keypad' || kind === 'position') sources.push('getRotators');
+  return sources;
+}
+
+/** The rows an inspector shows before and after the Drive is known (see the ui/<action>.html IDs). */
+function rowsOf(
+  kind: ActionKind,
+  settings: KeySettings,
+  drive: { elevation: boolean; rotators: number } | null,
+): Record<string, boolean> {
+  const several = (drive?.rotators ?? 1) > 1;
+  switch (kind) {
+    case 'bearing': {
+      const other = settings.bearing === 'other' || (settings.bearing === undefined && !!settings.azimuth);
+      return {
+        'azimuth-item': other,
+        'elevation-item': !!drive?.elevation,
+        'bearing-help': !!drive?.elevation,
+        'rotator-item': several,
+      };
+    }
+    case 'turn': {
+      const dir = directionOf(settings);
+      return { 'rotator-item': several && dir !== 'up' && dir !== 'down' };
+    }
+    case 'keypad': {
+      const go = keypadKeyOf(settings) === 'go';
+      return {
+        'go-items': go,
+        'axis-item': go && !!drive?.elevation,
+        'rotator-item': go && several && settings.axis !== 'elevation',
+      };
+    }
+    case 'position':
+      return { 'rotator-item': several };
+    default:
+      return {};
   }
 }
 
@@ -73,25 +197,25 @@ export async function items(
  */
 export async function refresh(
   hub: Hub,
-  kind: KeyKind,
-  settings: PresetSettings & BearingSettings,
+  kind: ActionKind,
+  settings: KeySettings,
   send: (m: InspectorMessage) => Promise<void> | void,
   force = false,
+  text?: PiText,
 ): Promise<void> {
   await send(accountMessage(hub));
+  for (const source of fixedOf(kind)) await send({ event: source, items: fixedItems(source, text ?? englishText) });
+  const rows = rowsOf(kind, settings, null);
+  if (Object.keys(rows).length > 0) await send({ event: 'show', rows });
   if (!hub.account || hub.status.state === 'refused') return;
-  const sources: DataSource[] = ['getStations', 'getDrives'];
-  if (kind === 'preset') sources.push('getPresets');
-  if (kind === 'bearing') sources.push('getRotators');
   try {
-    for (const source of sources) await send({ event: source, items: await items(hub, source, settings, force) });
-    if (kind === 'bearing' && settings.drive) {
+    for (const source of sourcesOf(kind, settings)) {
+      await send({ event: source, items: await items(hub, source, settings, force, text) });
+    }
+    if (settings.drive && Object.keys(rows).length > 0 && sourcesOf(kind, settings).length > 0) {
       const info = await hub.drive(settings.drive);
-      await send({
-        event: 'drive',
-        elevation: info.channels.el !== undefined,
-        rotators: info.azimuthRotators().length,
-      });
+      const drive = { elevation: info.channels.el !== undefined, rotators: info.azimuthRotators().length };
+      await send({ event: 'show', rows: rowsOf(kind, settings, drive) });
     }
   } catch (e) {
     await send({ event: 'error', reason: errorKey(e) });

@@ -1,16 +1,32 @@
 {
-  "Description": "Déplacez votre antenne depuis le Stream Deck : préréglages, une direction et Stop, avec la position en direct sur les touches. Pour Nortif Drive, via Nortif Control.",
+  "Description": "Déplacez votre antenne depuis le Stream Deck : préréglages, directions, touches de rotation, Parking, un pavé numérique et Stop, avec de grands chiffres en direct sur les touches. Pour Nortif Drive, via Nortif Control.",
   "com.nortif.rotator.preset": {
     "Name": "Préréglage",
     "Tooltip": "Envoie l’antenne vers un des préréglages du Drive."
   },
   "com.nortif.rotator.bearing": {
     "Name": "Direction",
-    "Tooltip": "Envoie l’antenne vers l’azimut et l’élévation de votre choix."
+    "Tooltip": "Envoie l'antenne vers une direction : 0, 45, 90... 315 degrés, ou celle que vous saisissez, avec une élévation si vous le souhaitez."
+  },
+  "com.nortif.rotator.turn": {
+    "Name": "Tourner",
+    "Tooltip": "Tourne l'antenne à gauche, à droite, vers le haut ou vers le bas : un pas par appui, en continu tant que la touche est maintenue."
   },
   "com.nortif.rotator.stop": {
     "Name": "Stop",
     "Tooltip": "Arrête l’antenne."
+  },
+  "com.nortif.rotator.parking": {
+    "Name": "Parking",
+    "Tooltip": "Envoie l'antenne au préréglage Parking du Drive."
+  },
+  "com.nortif.rotator.keypad": {
+    "Name": "Pavé numérique",
+    "Tooltip": "Une touche du pavé numérique : un chiffre, le séparateur décimal, Effacer ou Aller, qui envoie la direction saisie."
+  },
+  "com.nortif.rotator.position": {
+    "Name": "Position",
+    "Tooltip": "Affiche en direct l'azimut et l'élévation de l'antenne en grands chiffres."
   },
   "Localization": {
     "key": {
@@ -24,9 +40,21 @@
       "offline": "Drive hors ligne",
       "fault": "Défaut",
       "preset": "Préréglage",
-      "bearing": "Direction",
       "stop": "Stop",
-      "north": "N"
+      "parking": "Parking",
+      "noParking": "Aucun préréglage Parking",
+      "noElevation": "Pas d'élévation",
+      "go": "ALLER",
+      "sent": "Envoyé",
+      "decimal": ",",
+      "pointN": "N",
+      "pointNE": "NE",
+      "pointE": "E",
+      "pointSE": "SE",
+      "pointS": "S",
+      "pointSW": "SO",
+      "pointW": "O",
+      "pointNW": "NO"
     },
     "pi": {
       "token": "Jeton d’API",
@@ -53,7 +81,26 @@
       "elevationRange": "0 à 180°",
       "rotator": "Rotor",
       "bearingHelp": "Laissez un champ vide pour ne déplacer que l’autre axe.",
-      "stopHelp": "Arrête tous les rotors du Drive."
+      "stopHelp": "Arrête tous les rotors du Drive.",
+      "bearing": "Direction",
+      "other": "Autre…",
+      "direction": "Sens",
+      "left": "Gauche",
+      "right": "Droite",
+      "up": "Haut",
+      "down": "Bas",
+      "step": "Pas",
+      "turnHelp": "Appui : un pas. Maintien : tourne jusqu'au relâchement. Haut et Bas demandent un rotor d'élévation.",
+      "rotators": "Rotors",
+      "allRotators": "Tous les rotors",
+      "parkingHelp": "Les préréglages Parking se configurent dans Nortif Control.",
+      "key": "Touche",
+      "decimalKey": "Séparateur décimal",
+      "deleteKey": "Effacer",
+      "goKey": "Aller",
+      "axis": "Axe",
+      "keypadHelp": "Les touches du pavé numérique d'un Stream Deck saisissent une valeur ; Aller l'envoie.",
+      "positionHelp": "Affiche la position de l'antenne. L'appui ne fait rien."
     }
   }
 }

@@ -1,5 +1,5 @@
 // The built plugin (bin/plugin.js) end to end: an emulated Stream Deck app (stream-deck-host.ts) starts it, gives it
-// the token and three keys, presses them, and the fake Control receives the commands. The other tests import the
+// the token and a key of every action, presses them, and the fake Control receives the commands. The other tests import the
 // TypeScript sources: only these catch a bundle that fails to load or an action that is not wired to its key.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -21,7 +21,7 @@ test('the bundle loads under Node.js and registers with Stream Deck', async (t) 
   assert.deepEqual(host.received[0], { event: 'registerPlugin', uuid: PLUGIN_UUID });
 });
 
-test('keys show the Drive and send Preset, Bearing and Stop to Nortif Control', async (t) => {
+test('keys show the Drive and send Preset, Bearing, Turn, Parking, Keypad and Stop to Nortif Control', async (t) => {
   const fake = await startFake();
   fake.state.config = structuredClone(DRIVE_CONFIG);
   fake.state.simulate = true;
@@ -40,10 +40,16 @@ test('keys show the Drive and send Preset, Bearing and Stop to Nortif Control', 
     preset: { station: STATION, drive: DRIVE, preset: 'p1' },
     bearing: { station: STATION, drive: DRIVE, azimuth: '200', elevation: '30' },
     stop: { station: STATION, drive: DRIVE },
+    turn: { station: STATION, drive: DRIVE, direction: 'right', step: '10' },
+    parking: { station: STATION, drive: DRIVE },
+    position: { station: STATION, drive: DRIVE },
+    digit: { key: '7' },
+    go: { station: STATION, drive: DRIVE, key: 'go' },
   };
+  const ACTION: Record<string, string> = { digit: 'keypad', go: 'keypad' };
   const event = (name: string, kind: keyof typeof keys, column: number) => ({
     event: name,
-    action: `com.nortif.rotator.${kind}`,
+    action: `com.nortif.rotator.${ACTION[kind] ?? kind}`,
     context: `key-${kind}`,
     device: DEVICE,
     payload: { controller: 'Keypad', coordinates: { column, row: 0 }, isInMultiAction: false, settings: keys[kind] },
@@ -55,10 +61,15 @@ test('keys show the Drive and send Preset, Bearing and Stop to Nortif Control', 
 
   // Each key draws the Drive once the plugin has read it from Nortif Control.
   const image = (context: string, text: string) => (m: Message) =>
-    m.event === 'setImage' && m.context === context && svgOf(m).includes(text);
-  await host.waitFor(image('key-preset', '>Europe<'));
-  await host.waitFor(image('key-bearing', '200° · 30°'));
-  await host.waitFor(image('key-stop', '>Tower<'));
+    m.event === 'setImage' && m.context === context && (svgOf(m).match(/<desc>([^<]*)</)?.[1] ?? '') === text;
+  await host.waitFor(image('key-preset', 'AZ | Europe | 45°'));
+  await host.waitFor(image('key-bearing', 'AZ | 200° | S · 30°'));
+  await host.waitFor(image('key-stop', 'STOP'));
+  await host.waitFor(image('key-turn', '100°'));
+  await host.waitFor(image('key-parking', 'AZ | EL | Parking | 0° · 0°'));
+  await host.waitFor(image('key-position', 'AZ | 100° | EL | 10°'));
+  await host.waitFor(image('key-digit', '7'));
+  await host.waitFor(image('key-go', 'AZ | — | GO'));
 
   const sent = (name: string) => () => fake.state.commands.find((c) => c.body.name === name)?.body;
   const until = async <T>(get: () => T | undefined, what: string): Promise<T> => {
@@ -87,6 +98,34 @@ test('keys show the Drive and send Preset, Bearing and Stop to Nortif Control', 
   host.send(event('keyDown', 'stop', 2));
   host.send(event('keyUp', 'stop', 2));
   await until(sent('stop'), 'stop');
+
+  const all = (name: string) => fake.state.commands.filter((c) => c.body.name === name).map((c) => c.body.args);
+  const count = async (name: string, n: number) => {
+    await until(() => (all(name).length >= n ? true : undefined), `${n} ${name}`);
+  };
+
+  host.send(event('keyDown', 'parking', 4));
+  host.send(event('keyUp', 'parking', 4));
+  await count('goto_preset', 2);
+  assert.deepEqual(all('goto_preset').at(-1), { preset: 'p3' });
+
+  // One short press of Turn: one step clockwise from the live azimuth.
+  await new Promise((r) => setTimeout(r, 1200));
+  const turned = all('rotate').length;
+  host.send(event('keyDown', 'turn', 3));
+  host.send(event('keyUp', 'turn', 3));
+  await count('rotate', turned + 1);
+
+  // Two Keypad keys of the same Stream Deck: 7 then Go.
+  await new Promise((r) => setTimeout(r, 1200));
+  const before = all('rotate').length;
+  host.send(event('keyDown', 'digit', 6));
+  host.send(event('keyUp', 'digit', 6));
+  await host.waitFor(image('key-go', 'AZ | 7° | GO'));
+  host.send(event('keyDown', 'go', 7));
+  host.send(event('keyUp', 'go', 7));
+  await count('rotate', before + 1);
+  assert.deepEqual(all('rotate').at(-1), { ch: 1, deg: 7 });
 
   // No key ever showed an alert, and the token is nowhere the plugin writes: messages to Stream Deck and its logs.
   assert.equal(host.received.filter((m) => m.event === 'showAlert').length, 0);

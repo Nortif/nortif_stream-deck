@@ -93,10 +93,13 @@ const logo = readFileSync(join(guide, 'Logo_horizontal light.svg'), 'utf8')
   .replace(/<\?xml[^>]*>/, '')
   .replace(/<svg /, '<svg x="120" y="96" width="260" height="101" ');
 
-const N = 'N';
-const europe = { kind: 'preset', label: 'Europe', north: N, target: 45, elevation: 10 };
-const bearing = { kind: 'bearing', label: '200° · 30°', north: N, target: 200, elevation: 10 };
-const stop = { kind: 'stop', label: 'Tower' };
+const europe = { kind: 'preset', icon: 'dx', name: 'Europe', axes: ['AZ'], targets: '45°' };
+const bearing = { kind: 'bearing', value: '200°', point: 'S · 30°', deg: 200, axis: 'AZ' };
+const turn = { kind: 'turn', dir: 'right', value: '95°' };
+const stop = { kind: 'stop', label: 'STOP' };
+const position = { kind: 'position', az: '95°', el: '10°' };
+const digit = (label) => ({ kind: 'keypad', key: 'digit', label });
+const go = { kind: 'go', axis: 'AZ', value: '275°', go: 'GO' };
 
 // App icon: the brand icon for dark backgrounds on a navy square.
 {
@@ -121,43 +124,42 @@ png(
   page(`${logo}
     ${text(120, 470, 'Antenna Rotator', 104, 700, C.text)}
     ${text(124, 550, 'Turn your antenna from Stream Deck', 40, 500, C.muted)}
-    ${text(124, 610, 'Presets, a bearing and Stop, live on the keys', 40, 500, C.muted)}
+    ${text(124, 610, 'Big numbers you can read from across the room', 40, 500, C.muted)}
     ${text(124, 840, 'For Nortif Drive, through Nortif Control', 28, 600, C.blue)}
-    ${key(1060, 330, 230, { ...europe, state: 'at', azimuth: 45 })}
-    ${key(1320, 330, 230, { ...bearing, state: 'ready', azimuth: 45 })}
+    ${key(1060, 330, 230, { ...europe, state: 'at' })}
+    ${key(1320, 330, 230, { ...position, state: 'ready' })}
     ${key(1580, 330, 230, { ...stop, state: 'ready' })}`),
   'thumbnail.png',
   W,
 );
 
-// Gallery 1: the app with the three actions.
+// Gallery 1: the app with the actions.
 png(
-  page(`${heading('Presets, a bearing and Stop', 'Three actions for your Nortif Drive, with the antenna drawn live on every key.')}
+  page(`${heading('Seven actions for your Nortif Drive', 'Presets, bearings, Turn, Stop, Parking, a keypad and the live position.')}
     ${shot('overview.en.png', [620, 32, 1940, 740], 120, 280, 1680)}`),
   'gallery-1-actions.png',
   W,
 );
 
-// Gallery 2: what the keys show while the antenna turns and once it is there.
+// Gallery 2: the keys, moving and ready, and a keypad.
 {
   const s = 220;
   const row = (y, label, views) =>
     text(120, y + s / 2 + 14, label, 36, 600, C.text) + views.map((v, i) => key(560 + i * (s + 40), y, s, v)).join('');
   png(
-    page(`${heading('The live position on every key', 'A blue needle for the antenna, a green mark for the key’s target, a blue ring when it is there.')}
+    page(`${heading('Readable from across the room', 'Big numbers and words, no gauges: what the key does and where the antenna is.')}
       ${row(320, 'Turning', [
-        { ...europe, state: 'moving', azimuth: 95 },
-        { ...bearing, state: 'moving', azimuth: 95 },
+        { ...bearing, state: 'moving' },
+        { ...turn, state: 'moving' },
+        { kind: 'position', az: '95°', to: '200°', state: 'moving' },
         { ...stop, state: 'moving' },
       ])}
-      ${row(620, 'On target', [
-        { ...europe, state: 'at', azimuth: 45 },
-        { ...bearing, state: 'ready', azimuth: 45 },
-        { ...stop, state: 'ready' },
-      ])}
-      ${text(1440, 430, 'Stop shows a white', 30, 500, C.muted)}
-      ${text(1440, 472, 'outline while a', 30, 500, C.muted)}
-      ${text(1440, 514, 'rotator turns.', 30, 500, C.muted)}`),
+      ${row(620, 'Keypad', [
+        { ...digit('2'), state: 'ready' },
+        { ...digit('7'), state: 'ready' },
+        { ...digit('5'), state: 'ready' },
+        { ...go, state: 'ready' },
+      ])}`),
     'gallery-2-keys.png',
     W,
   );
@@ -168,7 +170,7 @@ png(
   page(`${heading('Set up in a minute', 'Paste your Nortif Control token once: every key uses it, and it stays on this computer.')}
     ${text(120, 400, '1  Paste your API token', 38, 600, C.text)}
     ${text(120, 480, '2  Choose the station and the Drive', 38, 600, C.text)}
-    ${text(120, 560, '3  Pick a preset or type a bearing', 38, 600, C.text)}
+    ${text(120, 560, '3  Pick a preset or a bearing', 38, 600, C.text)}
     ${shot('bearing.en.png', [620, 860, 775, 640], 1000, 290, 800)}`),
   'gallery-3-setup.png',
   W,

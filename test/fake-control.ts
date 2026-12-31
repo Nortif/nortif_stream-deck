@@ -35,7 +35,7 @@ export const DRIVE_CONFIG = {
     { ch: 2, name: 'Elevation', role: 'elevation', enabled: true, dead_band_deg: 1 },
   ],
   presets: [
-    { id: 'p1', name: 'Europe', targets: [{ ch: 1, deg: 45 }], follow: false },
+    { id: 'p1', name: 'Europe', targets: [{ ch: 1, deg: 45 }], follow: false, category: 'dx' },
     {
       id: 'p2',
       name: 'USA',
@@ -53,6 +53,7 @@ export const DRIVE_CONFIG = {
         { ch: 2, deg: 0 },
       ],
       follow: false,
+      parking: true,
     },
   ],
 };

@@ -3,9 +3,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Telemetry } from '../src/control/api.ts';
-import { bearingText, escapeXml, fitText, keyImage, keySvg, textWidth } from '../src/draw.ts';
+import { degrees, escapeXml, fitText, keyImage, keySvg, textWidth } from '../src/draw.ts';
 import { axisChannels, DriveInfo } from '../src/drive.ts';
-import { bearingOf, parseDegrees, rotatorOf } from '../src/settings.ts';
+import { turnTarget } from '../src/key.ts';
+import { KeypadEntry, typedText } from '../src/keypad.ts';
+import {
+  bearingOf,
+  directionOf,
+  goAxisOf,
+  keypadKeyOf,
+  parkingRotatorOf,
+  parseDegrees,
+  rotatorOf,
+  stepOf,
+} from '../src/settings.ts';
 import { DRIVE_CONFIG } from './fake-control.ts';
 
 const detail = (config: unknown, name = 'Tower') => ({
@@ -94,6 +105,63 @@ describe('DriveInfo', () => {
     assert.equal(info.atTargets(tele([1, 'idle', 0]), []), false, 'no targets');
   });
 
+  it('reads preset icons, Parking and the axes they move', () => {
+    const info = new DriveInfo(detail(DRIVE_CONFIG));
+    assert.equal(info.preset('p1')?.category, 'dx');
+    assert.equal(info.preset('p1')?.parking, false);
+    assert.deepEqual(
+      info.parkingPresets().map((p) => p.id),
+      ['p3'],
+    );
+    assert.deepEqual(
+      info.parkingPresets(2).map((p) => p.id),
+      ['p3'],
+    );
+    const usa = info.preset('p2');
+    assert.ok(usa);
+    assert.deepEqual(info.presetAxes(usa), ['AZ', 'EL']);
+    // Before config v10 the Parking preset has the category `parking`.
+    const old = new DriveInfo(
+      detail({ presets: [{ id: 'x', name: 'P', category: 'parking', targets: [{ ch: 1, deg: 5 }] }] }),
+    );
+    assert.equal(old.parkingPresets().length, 1);
+  });
+
+  it('names two azimuth rotators AZ 1 and AZ 2', () => {
+    const info = new DriveInfo(
+      detail({
+        rotators: [
+          { ch: 1, name: 'Tower', role: 'azimuth' },
+          { ch: 2, name: 'Mast', role: 'azimuth' },
+        ],
+        presets: [{ id: 'a', name: 'Club', targets: [{ ch: 2, deg: 270 }] }],
+      }),
+    );
+    const club = info.preset('a');
+    assert.ok(club);
+    assert.deepEqual(info.presetAxes(club), ['AZ 2']);
+  });
+
+  it('takes the operational range of signed limits only', () => {
+    const info = new DriveInfo(
+      detail({
+        rotators: [
+          {
+            ch: 1,
+            role: 'azimuth',
+            limits: { ccw_deg: -90, cw_deg: 450, signed: true },
+            op_limits: { ccw_deg: -80, cw_deg: 350 },
+          },
+          { ch: 2, role: 'elevation', limits: { ccw_deg: 0, cw_deg: 90, signed: true } },
+        ],
+      }),
+    );
+    assert.deepEqual(info.rotator(1)?.range, { lo: -80, hi: 350 });
+    assert.deepEqual(info.rotator(2)?.range, { lo: 0, hi: 90 });
+    const v10 = new DriveInfo(detail({ rotators: [{ ch: 1, role: 'azimuth', limits: { ccw_deg: 0, cw_deg: 360 } }] }));
+    assert.equal(v10.rotator(1)?.range, undefined);
+  });
+
   it('knows when a rotator moves or is in fault', () => {
     const info = new DriveInfo(detail(DRIVE_CONFIG));
     assert.equal(info.moving(tele([1, 'idle', 0], [2, 'stopping', 0])), true);
@@ -132,6 +200,30 @@ describe('settings', () => {
     assert.equal(bearingOf({ azimuth: 'x' }), null);
   });
 
+  it('takes one of the eight bearings, or Other with a typed azimuth', () => {
+    assert.deepEqual(bearingOf({ bearing: '135' }), { az: 135 });
+    assert.deepEqual(bearingOf({ bearing: '45', elevation: '10' }), { az: 45, el: 10 });
+    assert.deepEqual(bearingOf({ bearing: 'other', azimuth: '123' }), { az: 123 });
+    assert.deepEqual(bearingOf({ bearing: '45', azimuth: '123' }), { az: 45 }, 'the list wins');
+    assert.equal(bearingOf({ bearing: 'other' }), null);
+    assert.equal(bearingOf({ bearing: '50' }), null, 'not one of the eight');
+  });
+
+  it('reads Turn, Parking and Keypad settings', () => {
+    assert.equal(directionOf({ direction: 'left' }), 'left');
+    assert.equal(directionOf({ direction: 'back' }), undefined);
+    assert.equal(stepOf({ step: '45' }), 45);
+    assert.equal(stepOf({ step: '7' }), 10);
+    assert.equal(stepOf({}), 10);
+    assert.equal(parkingRotatorOf({ rotators: '2' }), 2);
+    assert.equal(parkingRotatorOf({ rotators: 'all' }), undefined);
+    assert.equal(keypadKeyOf({ key: '7' }), '7');
+    assert.equal(keypadKeyOf({ key: 'go' }), 'go');
+    assert.equal(keypadKeyOf({ key: '10' }), undefined);
+    assert.equal(goAxisOf({ axis: 'elevation' }), 'el');
+    assert.equal(goAxisOf({}), 'az');
+  });
+
   it('reads the picked rotator', () => {
     assert.equal(rotatorOf({ rotator: '2' }), 2);
     assert.equal(rotatorOf({ rotator: '3' }), undefined);
@@ -139,61 +231,157 @@ describe('settings', () => {
   });
 });
 
+describe('keypad', () => {
+  it('types up to three digits, one separator and one decimal', () => {
+    const e = new KeypadEntry();
+    for (const k of ['1', '2', '3'] as const) assert.equal(e.type(k), true);
+    assert.equal(e.type('4'), false, 'a fourth digit');
+    assert.equal(e.type('decimal'), true);
+    assert.equal(e.type('decimal'), false, 'a second separator');
+    assert.equal(e.type('5'), true);
+    assert.equal(e.type('6'), false, 'a second decimal');
+    assert.equal(e.text, '123.5');
+    assert.equal(e.value(), 123.5);
+    assert.equal(typedText(e.text, ','), '123,5°');
+    assert.equal(e.type('delete'), true);
+    assert.equal(e.text, '123.');
+    assert.equal(e.value(), 123);
+    e.dispose();
+  });
+
+  it('starts a separator with 0, drops a leading 0, and shows what was sent', () => {
+    let now = 1000;
+    const e = new KeypadEntry(() => now);
+    e.type('decimal');
+    assert.equal(e.text, '0.');
+    assert.equal(e.value(), 0);
+    e.clear();
+    e.type('0');
+    e.type('4');
+    assert.equal(e.text, '4');
+    assert.equal(e.type('delete'), true);
+    assert.equal(e.type('delete'), false, 'nothing left');
+    e.type('9');
+    e.markSent('9°');
+    assert.equal(e.sent(), '9°');
+    assert.equal(e.text, '');
+    now += 2500;
+    assert.equal(e.sent(), undefined);
+    e.dispose();
+  });
+});
+
+describe('turn targets', () => {
+  it('turns an azimuth across north without a known range', () => {
+    assert.equal(turnTarget('az', 5, -1, 10, undefined), 355);
+    assert.equal(turnTarget('az', 355, 1, 10, undefined), 5);
+  });
+
+  it('stays inside a travel of 360° or less, and stops at its end', () => {
+    const r = { lo: -180, hi: 180 };
+    assert.equal(turnTarget('az', 175, 1, 10, r), 180);
+    assert.equal(turnTarget('az', 179.7, 1, 10, r), null, 'at the CW end');
+    assert.equal(turnTarget('az', 185, -1, 10, r), 180, '185° is -175°: left stops at -180°, which is 180°');
+    assert.equal(turnTarget('az', 2, -1, 10, { lo: 0, hi: 360 }), 0);
+    assert.equal(turnTarget('az', 0, -1, 10, { lo: 0, hi: 360 }), null);
+  });
+
+  it('lets the Drive pick the side of a travel over 360°', () => {
+    assert.equal(turnTarget('az', 5, -1, 10, { lo: 0, hi: 450 }), 355);
+  });
+
+  it('keeps an elevation within 0 to 180° and its range', () => {
+    assert.equal(turnTarget('el', 85, 1, 10, { lo: 0, hi: 90 }), 90);
+    assert.equal(turnTarget('el', 90, 1, 10, { lo: 0, hi: 90 }), null);
+    assert.equal(turnTarget('el', 3, -1, 10, undefined), 0);
+    assert.equal(turnTarget('el', 175, 1, 10, undefined), 180);
+  });
+});
+
 describe('key images', () => {
   const svg = (view: Parameters<typeof keySvg>[0]) => keySvg(view);
+  const desc = (doc: string) => doc.match(/<desc>([^<]*)<\/desc>/)?.[1] ?? '';
+  const ready = { state: 'ready' as const };
 
-  it('is a 144 px SVG data URL', () => {
-    const url = keyImage({ kind: 'preset', label: 'Europe', state: 'ready', azimuth: 40, target: 45 });
+  it('is a 144 px SVG data URL that names its texts', () => {
+    const url = keyImage({ ...ready, kind: 'preset', name: 'Europe', icon: 'dx', axes: ['AZ'], targets: '45°' });
     assert.match(url, /^data:image\/svg\+xml;base64,/);
-    const doc = Buffer.from(url.split(',')[1], 'base64').toString('utf8');
+    const doc = Buffer.from(url.split(',')[1] ?? '', 'base64').toString('utf8');
     assert.match(doc, /width="144" height="144"/);
-    assert.match(doc, />Europe</);
+    assert.equal(desc(doc), 'AZ | Europe | 45°');
   });
 
-  it('escapes the label', () => {
+  it('draws text as outlines from the brand fonts, other scripts as text', () => {
+    const doc = svg({ ...ready, kind: 'stop', label: 'STOP' });
+    assert.doesNotMatch(doc, /<text/);
+    assert.match(doc, /<path transform="translate/);
+    const ja = svg({ ...ready, kind: 'stop', label: '停止' });
+    assert.match(ja, /<text[^>]*>停止<\/text>/, 'one text for the run');
+  });
+
+  it('escapes texts', () => {
     assert.equal(escapeXml(`<a & "b">'`), '&lt;a &amp; &quot;b&quot;&gt;&apos;');
-    assert.match(svg({ kind: 'preset', label: 'A&B <x>', state: 'ready' }), /A&amp;B &lt;x&gt;/);
+    assert.match(svg({ ...ready, kind: 'preset', name: 'A&B <x>', axes: [], targets: '' }), /A&amp;B &lt;x&gt;/);
   });
 
-  it('draws the live azimuth, the target mark and the elevation', () => {
-    const doc = svg({ kind: 'bearing', label: '120°', state: 'ready', azimuth: 90, elevation: 20, target: 120 });
-    assert.match(doc, /<polygon/, 'target mark');
-    assert.match(doc, /stroke="#01a0e9"/, 'needle');
-    assert.match(doc, />20°</, 'elevation');
+  it('draws a preset with its number icon in place of the icon', () => {
+    const doc = svg({ ...ready, kind: 'preset', name: 'Contest', number: 2, axes: ['AZ'], targets: '' });
+    assert.equal(desc(doc), '2 | AZ | Contest');
   });
 
-  it('shows the message instead of live values, and the north mark in the given language', () => {
-    const doc = svg({ kind: 'preset', label: 'Europe', state: 'message', message: 'Drive offline', north: '北' });
-    assert.match(doc, />Drive<\/text>.*>offline</, 'two lines');
-    assert.match(doc, />北</);
+  it('draws the bearing big, its compass point and the axis', () => {
+    const doc = svg({ ...ready, kind: 'bearing', value: '45°', point: 'NE', deg: 45, axis: 'AZ' });
+    assert.equal(desc(doc), 'AZ | 45° | NE');
+    assert.match(doc, /stroke="#01a0e9"/, 'the direction hint');
+  });
+
+  it('shows a message in place of live values, on two lines when long', () => {
+    const doc = svg({
+      ...ready,
+      state: 'message',
+      message: 'No Parking preset',
+      kind: 'parking',
+      name: 'Parking',
+      axes: ['AZ'],
+      targets: '0°',
+    });
+    assert.equal(desc(doc), 'AZ | Parking | No Parking | preset');
     assert.doesNotMatch(doc, /stroke="#01a0e9"/);
   });
 
-  it('marks the target reached', () => {
-    assert.match(svg({ kind: 'preset', label: 'Europe', state: 'at', azimuth: 45, target: 45 }), /fill="#033861"/);
+  it('marks the target reached and a move under way', () => {
+    const at = svg({ state: 'at', kind: 'bearing', value: '45°', point: 'NE', deg: 45, axis: 'AZ' });
+    assert.match(at, /fill="#033861"/);
+    const moving = svg({ state: 'moving', kind: 'turn', dir: 'right', value: '131°' });
+    assert.match(moving, /<rect width="144" height="144" fill="#01a0e9"/);
   });
 
-  it('draws Stop in the danger colour, outlined while moving, greyed with a message', () => {
-    assert.match(svg({ kind: 'stop', label: 'Tower', state: 'ready' }), /fill="#f47b74"/);
-    assert.match(svg({ kind: 'stop', label: 'Tower', state: 'moving' }), /fill="#f47b74" stroke="#f5f7fa"/);
-    const off = svg({ kind: 'stop', label: 'Tower', state: 'message', message: 'No token' });
+  it('draws Stop red, outlined white while moving, grey with a message', () => {
+    assert.match(svg({ ...ready, kind: 'stop', label: 'STOP' }), /fill="#f47b74"/);
+    assert.match(svg({ state: 'moving', kind: 'stop', label: 'STOP' }), /stroke="#f5f7fa" stroke-width="6"/);
+    const off = svg({ state: 'message', message: 'No token', kind: 'stop', label: 'STOP' });
     assert.doesNotMatch(off, /#f47b74/);
-    assert.match(off, />No token</);
+    assert.equal(desc(off), 'STOP | No token');
   });
 
-  it('fits long labels with a smaller font, then an ellipsis', () => {
-    assert.ok(textWidth('方位', 10) > textWidth('ab', 10));
-    assert.deepEqual(fitText('Europe', 130, 20, 15), { text: 'Europe', size: 20 });
-    const long = fitText('A very long preset name for a key', 130, 20, 15);
-    assert.equal(long.size, 15);
+  it('draws the Go key red with the range when the value is too big', () => {
+    const doc = svg({ ...ready, kind: 'go', axis: 'AZ', value: '400°', invalid: '0–360°', go: 'GO' });
+    assert.match(doc, /<rect width="144" height="144" fill="#f47b74"/);
+    assert.equal(desc(doc), 'AZ | 400° | 0–360°');
+  });
+
+  it('fits long names with a smaller font, then an ellipsis', () => {
+    assert.ok(textWidth('方位', 'bold', 10) > textWidth('ab', 'bold', 10));
+    assert.deepEqual(fitText('Europe', 'name', 120, 16), { text: 'Europe', size: 28 });
+    const long = fitText('A very long preset name for a key', 'name', 120, 16);
+    assert.equal(long.size, 16);
     assert.ok(long.text.endsWith('…'));
-    assert.ok(textWidth(long.text, 15) <= 130);
+    assert.ok(textWidth(long.text, 'bold', 16) <= 120);
   });
 
-  it('writes bearings', () => {
-    assert.equal(bearingText(45, undefined), '45°');
-    assert.equal(bearingText(45.25, 30), '45.3° · 30°');
-    assert.equal(bearingText(undefined, 30), '∠ 30°');
-    assert.equal(bearingText(undefined, undefined), '');
+  it('writes degrees whole or with one decimal in the language', () => {
+    assert.equal(degrees(45), '45°');
+    assert.equal(degrees(45.25, ','), '45,3°');
+    assert.equal(degrees(359.96), '360°');
   });
 });

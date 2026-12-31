@@ -1,16 +1,32 @@
 {
-  "Description": "Mueve tu antena desde el Stream Deck: presets, un rumbo y Parar, con la posición en directo en las teclas. Para Nortif Drive, a través de Nortif Control.",
+  "Description": "Mueve tu antena desde el Stream Deck: presets, rumbos, teclas de giro, Parking, un teclado y Parar, con números grandes en directo en las teclas. Para Nortif Drive, a través de Nortif Control.",
   "com.nortif.rotator.preset": {
     "Name": "Preset",
     "Tooltip": "Lleva la antena a uno de los presets del Drive."
   },
   "com.nortif.rotator.bearing": {
     "Name": "Rumbo",
-    "Tooltip": "Lleva la antena al acimut y la elevación que elijas."
+    "Tooltip": "Lleva la antena a un rumbo: 0, 45, 90... 315 grados, o el que escribas, con elevación si quieres."
+  },
+  "com.nortif.rotator.turn": {
+    "Name": "Girar",
+    "Tooltip": "Gira la antena a la izquierda, a la derecha, arriba o abajo: un paso por pulsación y sin parar mientras la mantienes."
   },
   "com.nortif.rotator.stop": {
     "Name": "Parar",
     "Tooltip": "Detiene la antena."
+  },
+  "com.nortif.rotator.parking": {
+    "Name": "Parking",
+    "Tooltip": "Lleva la antena al preset Parking del Drive."
+  },
+  "com.nortif.rotator.keypad": {
+    "Name": "Teclado",
+    "Tooltip": "Una tecla del teclado: un dígito, el separador decimal, Borrar o Ir, que envía el rumbo escrito."
+  },
+  "com.nortif.rotator.position": {
+    "Name": "Posición",
+    "Tooltip": "Muestra en directo el acimut y la elevación de la antena en números grandes."
   },
   "Localization": {
     "key": {
@@ -24,9 +40,21 @@
       "offline": "Drive desconectado",
       "fault": "Fallo",
       "preset": "Preset",
-      "bearing": "Rumbo",
       "stop": "Parar",
-      "north": "N"
+      "parking": "Parking",
+      "noParking": "Sin preset Parking",
+      "noElevation": "Sin elevación",
+      "go": "IR",
+      "sent": "Enviado",
+      "decimal": ",",
+      "pointN": "N",
+      "pointNE": "NE",
+      "pointE": "E",
+      "pointSE": "SE",
+      "pointS": "S",
+      "pointSW": "SO",
+      "pointW": "O",
+      "pointNW": "NO"
     },
     "pi": {
       "token": "Token de API",
@@ -53,7 +81,26 @@
       "elevationRange": "0 a 180°",
       "rotator": "Rotor",
       "bearingHelp": "Deja un campo vacío para mover solo el otro eje.",
-      "stopHelp": "Detiene todos los rotores del Drive."
+      "stopHelp": "Detiene todos los rotores del Drive.",
+      "bearing": "Rumbo",
+      "other": "Otro…",
+      "direction": "Sentido",
+      "left": "Izquierda",
+      "right": "Derecha",
+      "up": "Arriba",
+      "down": "Abajo",
+      "step": "Paso",
+      "turnHelp": "Pulsar: un paso. Mantener: gira hasta que sueltas. Arriba y Abajo necesitan un rotor de elevación.",
+      "rotators": "Rotores",
+      "allRotators": "Todos los rotores",
+      "parkingHelp": "Los presets Parking se configuran en Nortif Control.",
+      "key": "Tecla",
+      "decimalKey": "Separador decimal",
+      "deleteKey": "Borrar",
+      "goKey": "Ir",
+      "axis": "Eje",
+      "keypadHelp": "Las teclas del teclado de un Stream Deck escriben un valor; Ir lo envía.",
+      "positionHelp": "Muestra la posición de la antena. Pulsarla no hace nada."
     }
   }
 }

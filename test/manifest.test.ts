@@ -23,7 +23,15 @@ test('the plugin UUID never changes once published, and every action UUID starts
   assert.equal(manifest.UUID, 'com.nortif.rotator');
   assert.deepEqual(
     manifest.Actions.map((a: { UUID: string }) => a.UUID),
-    ['com.nortif.rotator.preset', 'com.nortif.rotator.bearing', 'com.nortif.rotator.stop'],
+    [
+      'com.nortif.rotator.preset',
+      'com.nortif.rotator.bearing',
+      'com.nortif.rotator.turn',
+      'com.nortif.rotator.stop',
+      'com.nortif.rotator.parking',
+      'com.nortif.rotator.keypad',
+      'com.nortif.rotator.position',
+    ],
   );
 });
 

@@ -4,10 +4,23 @@
 import type { Channel, Telemetry } from './control/api.ts';
 import { type LinkState, type LiveMessage, rotatorOf } from './control/live.ts';
 import { MoveError, type Mover, type MoverEvent } from './control/mover.ts';
-import { bearingText, type KeyKind, type KeyView, keyImage } from './draw.ts';
-import type { DriveInfo, PresetTarget } from './drive.ts';
+import { azimuthDiff } from './control/shaper.ts';
+import { degrees, hasIcon, type KeyView, keyImage } from './draw.ts';
+import type { DriveInfo, Preset, PresetTarget } from './drive.ts';
 import { errorKey, type Hub } from './hub.ts';
-import { type BearingSettings, bearingOf, type PresetSettings, rotatorOf as pickedRotator } from './settings.ts';
+import { type KeypadEntry, type Typed, typedText } from './keypad.ts';
+import {
+  type ActionKind,
+  bearingOf,
+  directionOf,
+  goAxisOf,
+  type KeySettings,
+  keypadKeyOf,
+  parkingRotatorOf,
+  rotatorOf as pickedRotator,
+  stepOf,
+  type TurnDirection,
+} from './settings.ts';
 
 /** The parts of a Stream Deck key the controller uses. */
 export interface KeyHost {
@@ -28,12 +41,34 @@ export type KeyText =
   | 'offline'
   | 'fault'
   | 'preset'
-  | 'bearing'
   | 'stop'
-  | 'north';
+  | 'parking'
+  | 'noParking'
+  | 'noElevation'
+  | 'go'
+  | 'sent'
+  | 'decimal'
+  | 'pointN'
+  | 'pointNE'
+  | 'pointE'
+  | 'pointSE'
+  | 'pointS'
+  | 'pointSW'
+  | 'pointW'
+  | 'pointNW';
+
+const POINTS: KeyText[] = ['pointN', 'pointNE', 'pointE', 'pointSE', 'pointS', 'pointSW', 'pointW', 'pointNW'];
 
 /** At most this many image updates per second per key (Elgato allows 10). */
 const MAX_UPDATES_PER_S = 4;
+/** A Turn key held this long keeps turning; released earlier, it made one step. */
+export const HOLD_MS = 500;
+/** While a Turn key is held, the target is moved on this often... */
+export const REPEAT_MS = 500;
+/** ...and kept at least this far ahead of the antenna, so it never stops between two updates. */
+export const HOLD_LEAD_DEG = 10;
+/** A Turn key watches its rotator this long after a press: it must not turn the other way. */
+const GUARD_MS = 5_000;
 
 const LINK_TEXT: Partial<Record<LinkState, KeyText>> = {
   unreachable: 'unreachable',
@@ -42,13 +77,55 @@ const LINK_TEXT: Partial<Record<LinkState, KeyText>> = {
   not_found: 'notFound',
 };
 
+const MOVING_STATES = new Set(['moving_cw', 'moving_ccw', 'stopping']);
+
+function wrap360(n: number): number {
+  return ((n % 360) + 360) % 360;
+}
+
+/**
+ * The next target of a Turn key: `step` degrees from `position` in direction `sign` (+1 clockwise or up, -1).
+ * With the rotator's range known and one place per azimuth (a travel of 360° or less), the target stays in the range
+ * and null means the antenna is at its end. Without it, the Drive picks the side, and the key's guard watches.
+ */
+export function turnTarget(
+  axis: 'az' | 'el',
+  position: number,
+  sign: 1 | -1,
+  step: number,
+  range: { lo: number; hi: number } | undefined,
+): number | null {
+  if (axis === 'el') {
+    const lo = Math.max(range?.lo ?? 0, 0);
+    const hi = Math.min(range?.hi ?? 180, 180);
+    const t = Math.min(hi, Math.max(lo, position + sign * step));
+    return Math.abs(t - position) < 0.5 ? null : t;
+  }
+  if (!range || range.hi - range.lo > 360 + 1e-6) return wrap360(position + sign * step);
+  // Travel of 360° or less: the unwrapped place of this azimuth is unique.
+  const u = range.lo + wrap360(position - range.lo);
+  const t = Math.min(range.hi, Math.max(range.lo, u + sign * step));
+  return Math.abs(t - u) < 0.5 ? null : wrap360(t);
+}
+
+interface TurnRun {
+  dir: TurnDirection;
+  axis: 'az' | 'el';
+  ch: Channel;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  held: boolean;
+  /** Until when the guard watches the direction. */
+  guardUntil: number;
+}
+
 export class KeyController {
-  readonly kind: KeyKind;
+  readonly kind: ActionKind;
   readonly #hub: Hub;
   readonly #host: KeyHost;
   readonly #t: Translate;
   readonly #log: ((m: string) => void) | undefined;
-  #settings: PresetSettings & BearingSettings;
+  readonly #device: string;
+  #settings: KeySettings;
   #info: DriveInfo | null = null;
   #infoError: string | null = null;
   #link: LinkState = 'connecting';
@@ -56,6 +133,9 @@ export class KeyController {
   #telemetry: Telemetry | null | undefined;
   #unsubscribe: (() => void) | null = null;
   #mover: { mover: Mover; release: () => void } | null = null;
+  #entry: KeypadEntry | null = null;
+  #offEntry: (() => void) | null = null;
+  #turn: TurnRun | null = null;
   #offHub: () => void;
   #generation = 0;
   #lastImage = '';
@@ -64,25 +144,28 @@ export class KeyController {
   #disposed = false;
 
   constructor(options: {
-    kind: KeyKind;
+    kind: ActionKind;
     hub: Hub;
     host: KeyHost;
-    settings: PresetSettings & BearingSettings;
+    settings: KeySettings;
     translate: Translate;
     log?: (m: string) => void;
+    /** The Stream Deck the key is on: its Keypad keys share what is typed. */
+    device?: string;
   }) {
     this.kind = options.kind;
     this.#hub = options.hub;
     this.#host = options.host;
     this.#t = options.translate;
     this.#log = options.log;
+    this.#device = options.device ?? 'default';
     this.#settings = { ...options.settings };
     this.#offHub = this.#hub.onChange(() => this.#wire());
     this.#wire();
   }
 
   /** The key's settings changed in its property inspector. */
-  setSettings(settings: PresetSettings & BearingSettings): void {
+  setSettings(settings: KeySettings): void {
     this.#settings = { ...settings };
     this.#wire();
   }
@@ -91,6 +174,7 @@ export class KeyController {
     this.#disposed = true;
     this.#generation += 1;
     clearTimeout(this.#drawTimer);
+    this.#endTurn(false);
     this.#offHub();
     this.#unwire();
   }
@@ -100,6 +184,16 @@ export class KeyController {
     this.#unsubscribe = null;
     this.#mover?.release();
     this.#mover = null;
+    this.#offEntry?.();
+    this.#offEntry = null;
+    this.#entry = null;
+  }
+
+  /** A Keypad key other than Go: it needs no Drive. */
+  #typingKey(): boolean {
+    if (this.kind !== 'keypad') return false;
+    const k = keypadKeyOf(this.#settings);
+    return k !== undefined && k !== 'go';
   }
 
   /** Subscribes to the Drive's station and reads its configuration, after any change of settings or account. */
@@ -107,12 +201,21 @@ export class KeyController {
     if (this.#disposed) return;
     this.#generation += 1;
     const generation = this.#generation;
+    this.#endTurn(false);
     this.#unwire();
     this.#info = null;
     this.#infoError = null;
     this.#link = 'connecting';
     this.#online = undefined;
     this.#telemetry = undefined;
+    if (this.kind === 'keypad') {
+      this.#entry = this.#hub.keypad(this.#device);
+      if (keypadKeyOf(this.#settings) === 'go') this.#offEntry = this.#entry.onChange(() => this.#draw());
+      if (this.#typingKey() || keypadKeyOf(this.#settings) === undefined) {
+        this.#draw();
+        return;
+      }
+    }
     const { station, drive } = this.#settings;
     const account = this.#hub.account;
     if (!account || !station || !drive || this.#hub.status.state === 'refused') {
@@ -141,13 +244,15 @@ export class KeyController {
   #onLive(m: LiveMessage, drive: string): void {
     if (m.type === 'link') this.#link = m.link;
     else if (m.type === 'status' && m.deviceId === drive) this.#online = m.online;
-    else if (m.type === 'state' && m.deviceId === drive) this.#telemetry = m.telemetry;
-    else if (m.type === 'removed' && m.deviceId === drive) this.#online = false;
+    else if (m.type === 'state' && m.deviceId === drive) {
+      this.#telemetry = m.telemetry;
+      this.#guard();
+    } else if (m.type === 'removed' && m.deviceId === drive) this.#online = false;
     else return;
     this.#draw();
   }
 
-  /** The channels a Bearing key moves: the picked azimuth rotator (or the Drive's) and the elevation rotator. */
+  /** The channels a key moves: the picked azimuth rotator (or the Drive's) and the elevation rotator. */
   #channels(info: DriveInfo): { az: Channel | undefined; el: Channel | null } {
     const picked = pickedRotator(this.#settings);
     const az = picked !== undefined && info.azimuthRotators().some((r) => r.ch === picked) ? picked : info.channels.az;
@@ -155,7 +260,11 @@ export class KeyController {
   }
 
   #takeMover(info: DriveInfo): void {
-    if (this.kind !== 'bearing') return;
+    const moves =
+      this.kind === 'bearing' ||
+      this.kind === 'turn' ||
+      (this.kind === 'keypad' && keypadKeyOf(this.#settings) === 'go');
+    if (!moves) return;
     const { station, drive } = this.#settings;
     const { az, el } = this.#channels(info);
     if (!station || !drive || az === undefined) return;
@@ -173,8 +282,16 @@ export class KeyController {
     }
   }
 
+  // ---------------------------------------------------------------- pressing
+
   /** The key was pressed. */
   async press(): Promise<void> {
+    if (this.kind === 'position') return;
+    if (this.#typingKey()) {
+      const key = keypadKeyOf(this.#settings) as Typed;
+      if (!this.#entry?.type(key)) await this.#host.showAlert();
+      return;
+    }
     const info = this.#info;
     const { drive } = this.#settings;
     if (!info || !drive || !this.#hub.account) {
@@ -182,16 +299,34 @@ export class KeyController {
       return;
     }
     try {
-      if (this.kind === 'stop') {
-        await this.#hub.stopDrive(drive);
-      } else if (this.kind === 'preset') {
-        const preset = this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
-        if (!preset) throw new MoveError('bad_target', 'No preset set');
-        await this.#hub.preset(drive, preset.id);
-      } else {
-        const target = bearingOf(this.#settings);
-        if (!target || !this.#mover) throw new MoveError('bad_target', 'No bearing set');
-        this.#mover.mover.move(target);
+      switch (this.kind) {
+        case 'stop':
+          await this.#hub.stopDrive(drive);
+          break;
+        case 'preset': {
+          const preset = this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
+          if (!preset) throw new MoveError('bad_target', 'No preset set');
+          await this.#hub.preset(drive, preset.id);
+          break;
+        }
+        case 'parking': {
+          const presets = info.parkingPresets(parkingRotatorOf(this.#settings));
+          if (presets.length === 0) throw new MoveError('bad_target', 'No Parking preset');
+          await this.#hub.park(drive, presets);
+          break;
+        }
+        case 'bearing': {
+          const target = bearingOf(this.#settings);
+          if (!target || !this.#mover) throw new MoveError('bad_target', 'No bearing set');
+          this.#mover.mover.move(target);
+          break;
+        }
+        case 'turn':
+          this.#startTurn(info);
+          break;
+        case 'keypad':
+          this.#go(info);
+          break;
       }
     } catch (e) {
       this.#log?.(`The key's command failed: ${e instanceof MoveError ? e.code : errorKey(e)}`);
@@ -199,18 +334,125 @@ export class KeyController {
     }
   }
 
+  /** The key was released: a Turn key that was held stops its rotator. */
+  async release(): Promise<void> {
+    this.#endTurn(true);
+  }
+
+  /** A Go key sends what the keypad keys typed, to its axis. */
+  #go(info: DriveInfo): void {
+    const entry = this.#entry;
+    const value = entry?.value();
+    if (!entry || value === undefined || !this.#mover) throw new MoveError('bad_target', 'Nothing typed');
+    const axis = goAxisOf(this.#settings);
+    if (value > this.#goMax(info, axis)) throw new MoveError('bad_target', 'Out of range');
+    if (axis === 'el') {
+      if (this.#mover.mover.elevationChannel === null) throw new MoveError('no_elevation', 'No elevation rotator');
+      this.#mover.mover.move({ el: value });
+    } else {
+      this.#mover.mover.move({ az: value });
+    }
+    entry.markSent(typedText(entry.text, this.#t('decimal')));
+  }
+
+  /** The largest value a Go key takes: 360° for an azimuth, the elevation rotator's upper end (180° at most). */
+  #goMax(info: DriveInfo, axis: 'az' | 'el'): number {
+    if (axis === 'az') return 360;
+    const el = info.channels.el;
+    const hi = el === undefined ? undefined : info.rotator(el)?.range?.hi;
+    return Math.min(hi ?? 180, 180);
+  }
+
+  #turnChannel(info: DriveInfo, dir: TurnDirection): { axis: 'az' | 'el'; ch: Channel } | undefined {
+    const { az, el } = this.#channels(info);
+    if (dir === 'up' || dir === 'down') return el === null ? undefined : { axis: 'el', ch: el };
+    return az === undefined ? undefined : { axis: 'az', ch: az };
+  }
+
+  /** One step now; held, the target keeps moving on ahead of the antenna until the key is released. */
+  #startTurn(info: DriveInfo): void {
+    const dir = directionOf(this.#settings);
+    const target = dir && this.#turnChannel(info, dir);
+    if (!dir || !target || !this.#mover) throw new MoveError('bad_target', 'No direction or no such rotator');
+    this.#endTurn(false);
+    if (!this.#stepTurn(info, dir, target.axis, target.ch, stepOf(this.#settings))) {
+      throw new MoveError('bad_target', 'No position, or at the end of the travel');
+    }
+    const run: TurnRun = { dir, ...target, held: false, timer: undefined, guardUntil: Date.now() + GUARD_MS };
+    const repeat = () => {
+      if (this.#turn !== run) return;
+      run.held = true;
+      run.guardUntil = Date.now() + GUARD_MS;
+      this.#stepTurn(info, dir, run.axis, run.ch, Math.max(stepOf(this.#settings), HOLD_LEAD_DEG));
+      run.timer = setTimeout(repeat, REPEAT_MS);
+    };
+    run.timer = setTimeout(repeat, HOLD_MS);
+    this.#turn = run;
+    this.#draw();
+  }
+
+  /** Sends the next target, `step` from the live position. False when there is none (no position, or at the end). */
+  #stepTurn(info: DriveInfo, dir: TurnDirection, axis: 'az' | 'el', ch: Channel, step: number): boolean {
+    const position = this.#position(ch);
+    if (position === undefined || !this.#mover) return false;
+    const sign = dir === 'right' || dir === 'up' ? 1 : -1;
+    const t = turnTarget(axis, position, sign, step, info.rotator(ch)?.range);
+    if (t === null) return false;
+    this.#mover.mover.move(axis === 'az' ? { az: t } : { el: t });
+    return true;
+  }
+
+  /** Ends a Turn run; `release`: the key went up, so a held key stops its rotator. */
+  #endTurn(release: boolean): void {
+    const run = this.#turn;
+    if (!run) return;
+    clearTimeout(run.timer);
+    run.timer = undefined;
+    if (!release) {
+      this.#turn = null;
+      return;
+    }
+    if (run.held) {
+      this.#turn = null;
+      void this.#mover?.mover.stop();
+      this.#draw();
+    }
+    // A short press: its step runs on; the run stays for the guard until guardUntil.
+  }
+
+  /**
+   * A Turn key's rotator must turn the way of the key. Near an end of a travel over 360° the Drive may take the
+   * other side for an azimuth; the key then stops the rotator at once and shows an alert.
+   */
+  #guard(): void {
+    const run = this.#turn;
+    if (run?.axis !== 'az') return;
+    if (Date.now() > run.guardUntil) {
+      if (!run.timer) this.#turn = null;
+      return;
+    }
+    const state = rotatorOf(this.#telemetry, run.ch)?.state;
+    if (state !== (run.dir === 'left' ? 'moving_cw' : 'moving_ccw')) return;
+    clearTimeout(run.timer);
+    this.#turn = null;
+    this.#log?.('A Turn key stopped its rotator: it turned the other way');
+    void this.#mover?.mover.stop();
+    void this.#host.showAlert();
+  }
+
+  // ---------------------------------------------------------------- looking
+
   /** What the key shows now. */
   view(): KeyView {
-    const label = this.#label();
-    const north = this.#t('north');
-    const message = (key: KeyText): KeyView => ({
-      kind: this.kind,
-      label,
-      state: 'message',
-      message: this.#t(key),
-      target: this.#target()?.az,
-      north,
-    });
+    if (this.kind === 'keypad' && keypadKeyOf(this.#settings) !== 'go') {
+      const key = keypadKeyOf(this.#settings);
+      if (!key) return { kind: 'keypad', key: 'digit', label: '', state: 'message', message: this.#t('setUp') };
+      if (key === 'delete') return { kind: 'keypad', key: 'delete', label: '', state: 'ready' };
+      if (key === 'decimal') return { kind: 'keypad', key: 'decimal', label: this.#t('decimal'), state: 'ready' };
+      return { kind: 'keypad', key: 'digit', label: key, state: 'ready' };
+    }
+    const look = this.#look();
+    const message = (key: KeyText): KeyView => ({ ...look, state: 'message', message: this.#t(key) });
     const status = this.#hub.status.state;
     if (status === 'none') return message('noToken');
     if (status === 'refused') return message('tokenRefused');
@@ -224,67 +466,213 @@ export class KeyController {
     if (this.#online === false) return message('offline');
     const info = this.#info;
     if (!info || this.#online === undefined) return message('checking');
+    if (this.kind === 'parking' && info.parkingPresets(parkingRotatorOf(this.#settings)).length === 0) {
+      return message('noParking');
+    }
+    const dir = directionOf(this.#settings);
+    const needsEl =
+      (this.kind === 'turn' && (dir === 'up' || dir === 'down')) ||
+      (this.kind === 'keypad' && goAxisOf(this.#settings) === 'el');
+    if (needsEl && info.channels.el === undefined) return message('noElevation');
     if (info.fault(this.#telemetry)) return message('fault');
-    const moving = info.moving(this.#telemetry);
-    if (this.kind === 'stop') return { kind: 'stop', label, state: moving ? 'moving' : 'ready' };
-    const { az, el } = this.kind === 'bearing' ? this.#channels(info) : { az: info.channels.az, el: info.channels.el };
-    const azimuth = az === undefined ? undefined : rotatorOf(this.#telemetry, az)?.position_deg;
-    const elevation = el ? rotatorOf(this.#telemetry, el)?.position_deg : undefined;
-    const targets = this.#targets(info);
-    const at = targets.length > 0 && info.atTargets(this.#telemetry, targets, az);
-    return {
-      kind: this.kind,
-      label,
-      state: at ? 'at' : moving ? 'moving' : 'ready',
-      azimuth,
-      elevation,
-      target: this.#target()?.az,
-      north,
-    };
+    return { ...look, state: this.#state(info) };
   }
 
-  /** The key has what it needs: a preset that exists, a valid bearing. Stop needs only the Drive. */
+  /** The key has what it needs: a preset that exists, a valid bearing, a direction, a key. */
   #configured(): boolean {
-    if (this.kind === 'stop') return true;
-    if (this.kind === 'bearing') return bearingOf(this.#settings) !== null;
-    if (!this.#settings.preset) return false;
-    return !this.#info || this.#info.preset(this.#settings.preset) !== undefined;
+    switch (this.kind) {
+      case 'bearing':
+        return bearingOf(this.#settings) !== null;
+      case 'turn':
+        return directionOf(this.#settings) !== undefined;
+      case 'keypad':
+        return keypadKeyOf(this.#settings) !== undefined;
+      case 'preset':
+        if (!this.#settings.preset) return false;
+        return !this.#info || this.#info.preset(this.#settings.preset) !== undefined;
+      default:
+        return true;
+    }
   }
 
-  /** The key's own target: the preset's or the bearing's azimuth and elevation. */
-  #target(): { az?: number; el?: number } | undefined {
-    if (this.kind === 'bearing') return bearingOf(this.#settings) ?? undefined;
-    if (this.kind === 'preset' && this.#info && this.#settings.preset) {
-      const preset = this.#info.preset(this.#settings.preset);
-      if (!preset) return undefined;
-      const el = this.#info.channels.el;
+  #position(ch: Channel | undefined): number | undefined {
+    if (ch === undefined) return undefined;
+    const p = rotatorOf(this.#telemetry, ch)?.position_deg;
+    return typeof p === 'number' ? p : undefined;
+  }
+
+  /** A live position as the keys show it: whole degrees (an azimuth from 0 to 359), "—" when unknown. */
+  #live(ch: Channel | undefined): string {
+    const p = this.#position(ch);
+    if (p === undefined) return '—';
+    return ch === this.#info?.channels.el ? `${Math.round(p)}°` : `${Math.round(wrap360(p)) % 360}°`;
+  }
+
+  #targetsText(targets: PresetTarget[], info: DriveInfo | null): string {
+    const el = info?.channels.el;
+    const sorted = [...targets].sort((a, b) => (a.ch === el ? 1 : b.ch === el ? -1 : a.ch - b.ch));
+    return sorted.map((t) => degrees(t.deg, this.#t('decimal'))).join(' · ');
+  }
+
+  #compass(az: number): string {
+    return this.#t(POINTS[Math.round(wrap360(az) / 45) % 8] ?? 'pointN');
+  }
+
+  /** What the key shows, before its state is known. */
+  #look(): KeyView {
+    const info = this.#info;
+    const decimal = this.#t('decimal');
+    const base = { state: 'ready' as const };
+    switch (this.kind) {
+      case 'preset': {
+        const preset: Preset | undefined =
+          info && this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
+        const category = preset?.category;
+        const number = category && /^n[1-5]$/.test(category) ? Number(category.slice(1)) : undefined;
+        return {
+          ...base,
+          kind: 'preset',
+          name: preset?.label ?? this.#t('preset'),
+          icon: number === undefined && category && hasIcon(category) ? category : undefined,
+          number,
+          axes: preset && info ? info.presetAxes(preset) : [],
+          targets: preset && !preset.follow ? this.#targetsText(preset.targets, info) : '',
+        };
+      }
+      case 'parking': {
+        const presets = info?.parkingPresets(parkingRotatorOf(this.#settings)) ?? [];
+        const axes = info ? [...new Set(presets.flatMap((p) => info.presetAxes(p)))] : [];
+        return {
+          ...base,
+          kind: 'parking',
+          name: this.#t('parking'),
+          axes: axes.sort((a, b) => (a === 'EL' ? 1 : b === 'EL' ? -1 : a.localeCompare(b))),
+          targets: this.#targetsText(
+            presets.flatMap((p) => p.targets),
+            info,
+          ),
+        };
+      }
+      case 'bearing': {
+        const target = bearingOf(this.#settings);
+        if (target?.az === undefined) {
+          return {
+            ...base,
+            kind: 'bearing',
+            value: target?.el === undefined ? '—' : degrees(target.el, decimal),
+            point: '',
+            axis: 'EL',
+          };
+        }
+        const azCh = info ? this.#channels(info).az : undefined;
+        const point = this.#compass(target.az);
+        return {
+          ...base,
+          kind: 'bearing',
+          value: degrees(target.az, decimal),
+          point: target.el === undefined ? point : `${point} · ${degrees(target.el, decimal)}`,
+          deg: target.az,
+          axis: info && azCh !== undefined ? info.axisLabel(azCh) : 'AZ',
+        };
+      }
+      case 'turn': {
+        const dir = directionOf(this.#settings) ?? 'right';
+        const target = info ? this.#turnChannel(info, dir) : undefined;
+        return { ...base, kind: 'turn', dir, value: target ? this.#live(target.ch) : '—' };
+      }
+      case 'stop':
+        return { ...base, kind: 'stop', label: this.#t('stop').toLocaleUpperCase() };
+      case 'position': {
+        if (!info) return { ...base, kind: 'position', az: '—' };
+        const { az, el } = this.#channels(info);
+        const target = az === undefined ? undefined : rotatorOf(this.#telemetry, az)?.target_deg;
+        return {
+          ...base,
+          kind: 'position',
+          az: this.#live(az),
+          el: el === null ? undefined : this.#live(el),
+          to: typeof target === 'number' ? `${Math.round(wrap360(target)) % 360}°` : undefined,
+          caption: info.name,
+        };
+      }
+      case 'keypad': {
+        const axis = goAxisOf(this.#settings);
+        const entry = this.#entry;
+        const sent = entry?.sent();
+        const typed = entry?.value();
+        const max = info ? this.#goMax(info, axis) : axis === 'az' ? 360 : 180;
+        const azCh = info ? this.#channels(info).az : undefined;
+        return {
+          ...base,
+          kind: 'go',
+          axis: axis === 'el' ? 'EL' : info && azCh !== undefined ? info.axisLabel(azCh) : 'AZ',
+          value: sent ?? typedText(entry?.text ?? '', decimal),
+          invalid: !sent && typed !== undefined && typed > max ? `0–${max}°` : undefined,
+          go: sent ? this.#t('sent') : this.#t('go'),
+        };
+      }
+    }
+  }
+
+  /** ready, at (the antenna is at the key's target) or moving (the key's move runs). */
+  #state(info: DriveInfo): 'ready' | 'at' | 'moving' {
+    const tel = this.#telemetry;
+    switch (this.kind) {
+      case 'stop':
+      case 'position':
+        return info.moving(tel) ? 'moving' : 'ready';
+      case 'keypad':
+        return this.#entry?.sent() ? 'at' : 'ready';
+      case 'turn': {
+        const dir = directionOf(this.#settings);
+        const target = dir && this.#turnChannel(info, dir);
+        if (!dir || !target) return 'ready';
+        const r = rotatorOf(tel, target.ch);
+        if (!r || !MOVING_STATES.has(r.state) || typeof r.position_deg !== 'number') return 'ready';
+        if (target.axis === 'az') {
+          return r.state === (dir === 'right' ? 'moving_cw' : 'moving_ccw') ? 'moving' : 'ready';
+        }
+        if (typeof r.target_deg !== 'number') return 'ready';
+        return r.target_deg > r.position_deg === (dir === 'up') ? 'moving' : 'ready';
+      }
+      default: {
+        const { targets, azCh } = this.#targets(info);
+        if (targets.length === 0) return 'ready';
+        if (info.atTargets(tel, targets, azCh)) return 'at';
+        return info.moving(tel) && this.#heading(info, targets, azCh) ? 'moving' : 'ready';
+      }
+    }
+  }
+
+  /** The Drive heads for these targets: a rotator turns towards one of them. */
+  #heading(info: DriveInfo, targets: PresetTarget[], azCh: Channel | undefined): boolean {
+    return targets.some((t) => {
+      const r = rotatorOf(this.#telemetry, t.ch);
+      if (!r || !MOVING_STATES.has(r.state) || typeof r.target_deg !== 'number') return false;
+      const band = info.rotator(t.ch)?.deadBandDeg ?? 1;
+      const diff =
+        t.ch === (azCh ?? info.channels.az) ? azimuthDiff(r.target_deg, t.deg) : Math.abs(r.target_deg - t.deg);
+      return diff <= band;
+    });
+  }
+
+  #targets(info: DriveInfo): { targets: PresetTarget[]; azCh: Channel | undefined } {
+    if (this.kind === 'preset') {
+      const preset = this.#settings.preset ? info.preset(this.#settings.preset) : undefined;
+      return { targets: preset && !preset.follow ? preset.targets : [], azCh: info.channels.az };
+    }
+    if (this.kind === 'parking') {
       return {
-        az: this.#info.presetAzimuth(preset),
-        el: el === undefined ? undefined : preset.targets.find((t) => t.ch === el)?.deg,
+        targets: info.parkingPresets(parkingRotatorOf(this.#settings)).flatMap((p) => p.targets),
+        azCh: info.channels.az,
       };
     }
-    return undefined;
-  }
-
-  #targets(info: DriveInfo): PresetTarget[] {
-    if (this.kind === 'preset') return (this.#settings.preset && info.preset(this.#settings.preset)?.targets) || [];
     const target = bearingOf(this.#settings);
-    if (!target) return [];
     const { az, el } = this.#channels(info);
     const list: PresetTarget[] = [];
-    if (target.az !== undefined && az !== undefined) list.push({ ch: az, deg: target.az });
-    if (target.el !== undefined && el !== null) list.push({ ch: el, deg: target.el });
-    return list;
-  }
-
-  #label(): string {
-    if (this.kind === 'stop') return this.#info?.name ?? this.#t('stop');
-    if (this.kind === 'preset') {
-      const preset = this.#info && this.#settings.preset ? this.#info.preset(this.#settings.preset) : undefined;
-      return preset?.label ?? this.#t('preset');
-    }
-    const target = bearingOf(this.#settings);
-    return target ? bearingText(target.az, target.el) : this.#t('bearing');
+    if (target?.az !== undefined && az !== undefined) list.push({ ch: az, deg: target.az });
+    if (target?.el !== undefined && el !== null) list.push({ ch: el, deg: target.el });
+    return { targets: list, azCh: az };
   }
 
   /** Redraws, at most MAX_UPDATES_PER_S times a second; an unchanged image is not sent again. */

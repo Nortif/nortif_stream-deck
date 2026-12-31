@@ -4,7 +4,7 @@
   "Name": "Antenna Rotator",
   "Version": "0.1.0.0",
   "Author": "Nortif",
-  "Description": "Move your antenna from Stream Deck: presets, a bearing and Stop, with the live position on the keys. For Nortif Drive, through Nortif Control.",
+  "Description": "Move your antenna from Stream Deck: presets, bearings, turn keys, Parking, a keypad and Stop, with big live numbers on the keys. For Nortif Drive, through Nortif Control.",
   "URL": "https://docs.nortif.com",
   "Category": "Antenna Rotator",
   "CategoryIcon": "imgs/plugin/category",
@@ -47,13 +47,27 @@
       "UUID": "com.nortif.rotator.bearing",
       "Name": "Bearing",
       "Icon": "imgs/actions/bearing",
-      "Tooltip": "Sends the antenna to an azimuth and elevation you choose.",
+      "Tooltip": "Sends the antenna to a bearing: 0, 45, 90... 315 degrees, or one you type, with an elevation if you like.",
       "PropertyInspectorPath": "ui/bearing.html",
       "UserTitleEnabled": false,
       "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "imgs/keys/bearing"
+        }
+      ]
+    },
+    {
+      "UUID": "com.nortif.rotator.turn",
+      "Name": "Turn",
+      "Icon": "imgs/actions/turn",
+      "Tooltip": "Turns the antenna left, right, up or down: one step per press, on and on while held.",
+      "PropertyInspectorPath": "ui/turn.html",
+      "UserTitleEnabled": false,
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/turn"
         }
       ]
     },
@@ -68,6 +82,48 @@
       "States": [
         {
           "Image": "imgs/keys/stop"
+        }
+      ]
+    },
+    {
+      "UUID": "com.nortif.rotator.parking",
+      "Name": "Parking",
+      "Icon": "imgs/actions/parking",
+      "Tooltip": "Sends the antenna to the Drive's Parking preset.",
+      "PropertyInspectorPath": "ui/parking.html",
+      "UserTitleEnabled": false,
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/parking"
+        }
+      ]
+    },
+    {
+      "UUID": "com.nortif.rotator.keypad",
+      "Name": "Keypad",
+      "Icon": "imgs/actions/keypad",
+      "Tooltip": "A key of the keypad: a digit, the decimal separator, Delete, or Go to send the typed bearing.",
+      "PropertyInspectorPath": "ui/keypad.html",
+      "UserTitleEnabled": false,
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/keypad"
+        }
+      ]
+    },
+    {
+      "UUID": "com.nortif.rotator.position",
+      "Name": "Position",
+      "Icon": "imgs/actions/position",
+      "Tooltip": "Shows the antenna's live azimuth and elevation in big numbers.",
+      "PropertyInspectorPath": "ui/position.html",
+      "UserTitleEnabled": false,
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "imgs/keys/position"
         }
       ]
     }

@@ -1,6 +1,7 @@
-// Property inspectors of the Antenna Rotator keys. The lists (stations, Drives, presets, rotators) come from the
-// plugin through sdpi-components data sources; this script shows the account, opens the token page and shows the
-// fields the chosen Drive offers. The token field saves to the global settings: the plugin reads it from there.
+// Property inspectors of the Antenna Rotator keys. The lists (stations, Drives, presets, rotators, and the fixed lists
+// in Stream Deck's language) come from the plugin through sdpi-components data sources; this script shows the account,
+// opens the token page and shows the rows the chosen Drive and the key's settings need. The token field saves to the
+// global settings: the plugin reads it from there.
 const { streamDeckClient, i18n } = SDPIComponents;
 const t = (key) => i18n.getMessage(key) || key;
 
@@ -52,10 +53,9 @@ streamDeckClient.sendToPropertyInspector.subscribe((ev) => {
   } else if (m.event === 'error') {
     lastError = m;
     drawError(m);
-  } else if (m.event === 'drive') {
-    show('elevation-item', m.elevation);
-    show('bearing-help', m.elevation);
-    show('rotator-item', m.rotators > 1);
+  } else if (m.event === 'show') {
+    // Rows the Drive or the key's settings need (bearing Other…, elevation, a second azimuth rotator, Go).
+    for (const [id, visible] of Object.entries(m.rows ?? {})) show(id, visible);
   }
 });
 

@@ -15,13 +15,24 @@ from PIL import Image
 
 SCALE = 1.5
 # Regions in screen pixels: left, top, right, bottom.
+KEYS = (655, 240, 1364, 664)  # the 5 x 3 keys
+SETTINGS = (620, 860, 1395, 1527)  # the settings of the selected key, cut under their last line
 CROPS = {
-    "overview": (0, 0, 2560, 1527),  # the window without the taskbar: keys, settings and the actions list
-    "bearing": (620, 860, 1395, 1500),  # the settings of the selected key
-    "stop": (620, 860, 1395, 1385),
-    "keys-moving": (655, 240, 1082, 382),  # the first three keys
-    "keys-target": (655, 240, 1082, 382),
+    "overview": (0, 0, 2560, 1392),  # the window down to the settings: keys, settings and the actions list
+    "keys-moving": KEYS,
+    "keys-target": KEYS,
+    "keys-keypad": KEYS,
+    **{name: SETTINGS for name in ("preset", "bearing", "turn", "parking", "stop", "position", "keypad")},
 }
+
+
+def trim(picture: Image.Image, margin: int = 30) -> Image.Image:
+    """Cuts the empty panel under the last line of the settings."""
+    background = picture.getpixel((picture.width - 1, picture.height - 1))
+    for y in range(picture.height - 1, 0, -1):
+        if any(sum(abs(a - b) for a, b in zip(picture.getpixel((x, y)), background)) > 30 for x in range(0, picture.width, 3)):
+            return picture.crop((0, 0, picture.width, min(picture.height, y + margin)))
+    return picture
 
 
 def main(out: Path) -> None:
@@ -36,6 +47,8 @@ def main(out: Path) -> None:
             continue
         with Image.open(png) as image:
             picture = image.convert("RGB").crop(crop)
+        if crop is SETTINGS:
+            picture = trim(picture)
         picture.save(out / f"{name}.webp", "WEBP", quality=90, method=6)
         sizes[name] = [round(picture.width / SCALE), round(picture.height / SCALE)]
         print(f"{name}.webp {picture.width} x {picture.height}")

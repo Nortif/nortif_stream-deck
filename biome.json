@@ -9,7 +9,9 @@
       "!**/*.sdPlugin/bin",
       "!**/*.sdPlugin/logs",
       "!**/*.sdPlugin/ui/sdpi-components.js",
-      "!**/*.sdPlugin/ui/i18n.js"
+      "!**/*.sdPlugin/ui/i18n.js",
+      "!src/glyphs.json",
+      "!src/icons.json"
     ]
   },
   "formatter": {

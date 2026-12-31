@@ -1,48 +1,127 @@
-// Key images, 144 x 144 px SVG: a small rose like Nortif Control's antenna view, with the antenna's live azimuth,
-// the key's own target and its label. Colours: dark palette of the Node-RED widgets (brand tokens), as Stream Deck
-// is dark.
+// Key images, 144 x 144 px SVG, as designed in the wireframes (page Stream Deck): no gauges, big numbers and words
+// that read from a distance. Numbers in JetBrains Mono, words in Montserrat, chips and messages in Inter; the text is
+// drawn as outlines (src/glyphs.json, tools/keyart.py) because Stream Deck draws SVG text with the computer's fonts.
+// Colours: the brand dark tokens (Stream Deck is dark).
 
-/** Brand tokens, dark theme (Nortif Integrations/Node-RED/dashboard/ui/geometry.mjs palette(true)). */
+import GLYPHS from './glyphs.json' with { type: 'json' };
+import ICONS from './icons.json' with { type: 'json' };
+
+/** Brand tokens, dark theme. */
 export const COLORS = {
-  surface: '#042143', // --nt-navy-900
-  subtle: '#033861', // --nt-primary-subtle (dark)
-  antenna: '#01a0e9', // --nt-blue-500
-  target: '#059679', // --nt-chart-3 (dark)
-  ring: '#3e5471', // --nt-navy-600
-  grid: '#243e5f', // --nt-navy-700
-  text: '#f5f7fa', // --nt-gray-50
-  muted: '#a7abb1', // --nt-gray-400
-  danger: '#f47b74', // --nt-danger (dark)
+  surface: '#042143', // navy 900: key background
+  raised: '#132e50', // navy 800: keypad keys
+  chip: '#243e5f', // navy 700: axis chips
+  ring: '#3e5471', // navy 600: dimmed content
+  subtle: '#033861', // primary subtle (dark): at target
+  primary: '#01a0e9', // blue 500
+  onPrimary: '#00122c', // navy 950
+  text: '#f5f7fa', // gray 50
+  muted: '#a7abb1', // gray 400
+  danger: '#f47b74', // danger (dark)
+  emptyValue: '#0b5f8f', // the dash of an empty Go key, on blue
 } as const;
 
-const FONT = "Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const SIZE = 144;
-const CX = 72;
-const CY = 60;
-const R = 44;
+const PAD = 12;
 
-export type KeyKind = 'preset' | 'bearing' | 'stop';
+export type KeyState = 'ready' | 'at' | 'moving' | 'message';
+export type Direction = 'left' | 'right' | 'up' | 'down';
 
-export interface KeyView {
-  kind: KeyKind;
-  /** Bottom line: the preset's name, the bearing, the Drive's name. */
-  label: string;
+interface Base {
   /**
    * - `ready`: live, not at the key's target
-   * - `at`: the antenna is at the key's target (Preset, Bearing); for Stop: nothing moves
-   * - `moving`: a rotator of the Drive is turning
-   * - `message`: no live value to show; `message` says why (set up, offline, token refused...)
+   * - `at`: the antenna is at the key's target; on the Go key: the value was sent
+   * - `moving`: this key's move runs (Stop: some rotator turns; Turn: it turns this way)
+   * - `message`: no live value; `message` says why (set up, offline, token refused...)
    */
-  state: 'ready' | 'at' | 'moving' | 'message';
-  /** Live azimuth of the antenna, degrees. */
-  azimuth?: number | null;
-  /** Live elevation, degrees, for an az/el rotator. */
-  elevation?: number | null;
-  /** The key's own azimuth target, degrees. */
-  target?: number | null;
+  state: KeyState;
   message?: string;
-  /** The north mark on the rose, in the user's language ("N", "北"). */
-  north?: string;
+}
+
+export type KeyView = Base &
+  (
+    | {
+        kind: 'preset';
+        name: string;
+        /** A category icon of the icon set (src/icons.json), or none. */
+        icon?: string;
+        /** A number icon (1 to 5) in place of the icon. */
+        number?: number;
+        /** The axes it moves: AZ, EL, AZ 2... */
+        axes: string[];
+        /** Its targets: "45°", "120° · 10°". */
+        targets: string;
+      }
+    | { kind: 'parking'; name: string; axes: string[]; targets: string }
+    | {
+        kind: 'bearing';
+        /** The big number: "45°". */
+        value: string;
+        /** Under it: the compass point, and the elevation when one is set. */
+        point: string;
+        /** The azimuth, for the direction hint; none for an elevation-only bearing. */
+        deg?: number;
+        axis: string;
+      }
+    | { kind: 'turn'; dir: Direction; value: string }
+    | { kind: 'stop'; label: string }
+    | { kind: 'position'; az: string; el?: string; to?: string; caption?: string }
+    | { kind: 'keypad'; key: 'digit' | 'decimal' | 'delete'; label: string }
+    | { kind: 'go'; axis: string; value: string; invalid?: string; go: string }
+  );
+
+export type KeyKind = KeyView['kind'];
+
+// ------------------------------------------------------------------ text as outlines
+
+type Face = keyof typeof GLYPHS;
+type Glyphs = Record<string, [number, string]>;
+
+/** Font stacks for characters the outlines lack (Japanese, other scripts): the computer's fonts draw them. */
+const FALLBACK: Record<Face, { family: string; weight: number }> = {
+  mono: { family: "'JetBrains Mono', Consolas, Menlo, monospace", weight: 500 },
+  bold: { family: "Montserrat, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif", weight: 700 },
+  semi: { family: "Montserrat, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif", weight: 600 },
+  ui: { family: "Inter, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif", weight: 600 },
+};
+
+/** Text styles of the design: face, size and line height in px of the 144 px key. */
+const STYLE = {
+  digit: ['mono', 88, 96],
+  big: ['mono', 52, 60],
+  num: ['mono', 44, 52],
+  numS: ['mono', 36, 44],
+  target: ['mono', 20, 24],
+  stop: ['bold', 38, 44],
+  name: ['bold', 28, 32],
+  nameS: ['bold', 22, 26],
+  word: ['semi', 24, 28],
+  go: ['bold', 26, 30],
+  chip: ['ui', 15, 18],
+  msg: ['ui', 16, 19],
+} as const satisfies Record<string, readonly [Face, number, number]>;
+type Style = keyof typeof STYLE;
+
+/** Numbers are set 6 % tighter: the monospaced degree sign leaves a gap otherwise. */
+const TRACKING: Record<Face, number> = { mono: -0.06, bold: 0, semi: 0, ui: 0 };
+
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+
+function glyph(face: Face, ch: string): [number, string] | undefined {
+  return (GLYPHS[face].glyphs as unknown as Glyphs)[ch];
+}
+
+function advance(face: Face, ch: string, size: number): number {
+  const g = glyph(face, ch);
+  return (g ? g[0] / 1000 : WIDE.test(ch) ? 1 : 0.6) * size;
+}
+
+/** Width of a text in px, in a face of the key images. */
+export function textWidth(s: string, face: Face, size: number): number {
+  const chars = [...s];
+  let w = 0;
+  for (const ch of chars) w += advance(face, ch, size);
+  return w + TRACKING[face] * size * Math.max(0, chars.length - 1);
 }
 
 /** Escapes text for SVG. */
@@ -53,113 +132,320 @@ export function escapeXml(s: string): string {
   );
 }
 
-/** Approximate width of a text in px: wide (CJK) characters about one em, others about 0.58 em. */
-export function textWidth(s: string, fontSize: number): number {
-  let w = 0;
-  for (const ch of s)
-    w += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 1 : 0.58;
-  return w * fontSize;
-}
-
-/** The text and font size that fit `maxWidth`: smaller font first (down to `minSize`), then cut with an ellipsis. */
-export function fitText(s: string, maxWidth: number, size: number, minSize: number): { text: string; size: number } {
-  const text = s.trim();
-  for (let f = size; f >= minSize; f -= 1) if (textWidth(text, f) <= maxWidth) return { text, size: f };
-  const chars = [...text];
-  while (chars.length > 1 && textWidth(`${chars.join('')}…`, minSize) > maxWidth) chars.pop();
-  return { text: `${chars.join('').trimEnd()}…`, size: minSize };
-}
-
-/** A point at `deg` (azimuth, clockwise from north) and `r` from the rose's centre. */
-function at(deg: number, r: number): [number, number] {
-  const a = (deg * Math.PI) / 180;
-  return [round(CX + r * Math.sin(a)), round(CY - r * Math.cos(a))];
-}
-
-function round(n: number): number {
+function r1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-function isNumber(v: number | null | undefined): v is number {
-  return typeof v === 'number' && Number.isFinite(v);
-}
+type Align = 'left' | 'center' | 'right';
 
-function text(x: number, y: number, s: string, size: number, color: string, weight = 600): string {
-  return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" fill="${color}" text-anchor="middle">${escapeXml(s)}</text>`;
-}
+/** The texts drawn by the key being drawn: its image's description (for screen readers and tests). */
+let drawn: string[] = [];
 
-function label(s: string): string {
-  const fit = fitText(s, 134, 20, 15);
-  return text(CX, 134, fit.text, fit.size, COLORS.text);
-}
-
-/** A message in the middle of the rose or the Stop square: one or two lines. */
-function message(s: string, y: number, color: string): string {
-  const words = s.trim().split(/\s+/);
-  const one = fitText(s, 82, 15, 13);
-  if (one.size >= 14 || words.length === 1) return text(CX, y + 5, one.text, one.size, color);
-  // Two lines, split where both halves are closest in length.
-  let best = 1;
-  for (let i = 1; i < words.length; i++) {
-    const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
-    if (d < Math.abs(words.slice(0, best).join(' ').length - words.slice(best).join(' ').length)) best = i;
+/**
+ * A line of text in a box: `top` is the top of its line box, as in the design; `x` and `w` its left side and width.
+ * Glyphs the outlines have are paths; any other character is SVG text in the computer's fonts.
+ */
+function line(
+  s: string,
+  style: Style,
+  x: number,
+  top: number,
+  w: number,
+  color: string,
+  align: Align = 'center',
+  size?: number,
+): string {
+  const [face, designSize, lh] = STYLE[style];
+  const px = size ?? designSize;
+  drawn.push(s);
+  const font = GLYPHS[face];
+  const k = px / 1000;
+  // The font's ascender and descender centred in the line height, as the design tool places them.
+  const baseline = r1(top + (lh * (px / designSize) - (font.asc + font.desc) * k) / 2 + font.asc * k);
+  const width = textWidth(s, face, px);
+  let pen = align === 'left' ? x : align === 'right' ? x + w - width : x + (w - width) / 2;
+  const track = TRACKING[face] * px;
+  const out: string[] = [];
+  // Characters without outlines are drawn together, one SVG text per run, so the font keeps its own spacing.
+  let run = '';
+  let runAt = 0;
+  const flush = () => {
+    if (!run) return;
+    const f = FALLBACK[face];
+    out.push(
+      `<text x="${r1(runAt)}" y="${baseline}" font-family="${f.family}" font-size="${px}" font-weight="${f.weight}">${escapeXml(run)}</text>`,
+    );
+    run = '';
+  };
+  for (const ch of s) {
+    const g = glyph(face, ch);
+    if (g) {
+      flush();
+      if (g[1]) out.push(`<path transform="translate(${r1(pen)} ${baseline}) scale(${k})" d="${g[1]}"/>`);
+    } else {
+      if (!run) runAt = pen;
+      run += ch;
+    }
+    pen += advance(face, ch, px) + track;
   }
-  const a = fitText(words.slice(0, best).join(' '), 82, 14, 12);
-  const b = fitText(words.slice(best).join(' '), 82, 14, 12);
-  return text(CX, y - 3, a.text, a.size, color) + text(CX, y + 14, b.text, b.size, color);
+  flush();
+  return `<g fill="${color}">${out.join('')}</g>`;
 }
 
-function rose(view: KeyView): string {
-  const parts: string[] = [];
-  const atTarget = view.state === 'at';
-  const live = view.state !== 'message';
-  parts.push(
-    `<circle cx="${CX}" cy="${CY}" r="${R}" fill="${atTarget ? COLORS.subtle : 'none'}" stroke="${atTarget ? COLORS.antenna : live ? COLORS.ring : COLORS.grid}" stroke-width="${atTarget ? 4 : 3}"/>`,
-  );
-  for (const deg of [0, 90, 180, 270]) {
-    const [x1, y1] = at(deg, R - 7);
-    const [x2, y2] = at(deg, R);
-    parts.push(
-      `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${live ? COLORS.ring : COLORS.grid}" stroke-width="3"/>`,
+/** The text and size that fit `maxWidth`: the style's size first, then smaller (down to `minSize`), then cut. */
+export function fitText(s: string, style: Style, maxWidth: number, minSize: number): { text: string; size: number } {
+  const [face, size] = STYLE[style];
+  const text = s.trim();
+  for (let f = size; f >= minSize; f -= 1) if (textWidth(text, face, f) <= maxWidth) return { text, size: f };
+  const chars = [...text];
+  while (chars.length > 1 && textWidth(`${chars.join('')}…`, face, minSize) > maxWidth) chars.pop();
+  return { text: `${chars.join('').trimEnd()}…`, size: minSize };
+}
+
+/** A line that fits its box: smaller first, then cut with an ellipsis. */
+function fitted(
+  s: string,
+  style: Style,
+  x: number,
+  top: number,
+  w: number,
+  color: string,
+  minSize: number,
+  align: Align = 'center',
+): string {
+  const fit = fitText(s, style, w, minSize);
+  return line(fit.text, style, x, top, w, color, align, fit.size);
+}
+
+/** A message on one or two lines, from `top`; two lines move up by half a line. */
+function message(s: string, top: number, color: string): string {
+  const x = PAD - 4;
+  const w = SIZE - 2 * PAD + 8;
+  const [face, size, lh] = STYLE.msg;
+  const text = s.trim();
+  if (textWidth(text, face, size) <= w) return line(text, 'msg', x, top, w, color);
+  const words = text.split(/\s+/);
+  if (words.length > 1) {
+    // Two lines, split where both halves are closest in width.
+    let best = 1;
+    let bestDiff = Number.POSITIVE_INFINITY;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(
+        textWidth(words.slice(0, i).join(' '), face, size) - textWidth(words.slice(i).join(' '), face, size),
+      );
+      if (d < bestDiff) {
+        bestDiff = d;
+        best = i;
+      }
+    }
+    const t = top - lh / 2;
+    return (
+      fitted(words.slice(0, best).join(' '), 'msg', x, t, w, color, 13) +
+      fitted(words.slice(best).join(' '), 'msg', x, t + lh, w, color, 13)
     );
   }
-  parts.push(text(CX, CY - R + 21, view.north ?? 'N', 11, COLORS.muted, 700));
-  if (isNumber(view.target)) {
-    // A mark just outside the ring, pointing at the target.
-    const [tx, ty] = at(view.target, R + 1);
-    const [lx, ly] = at(view.target - 9, R + 12);
-    const [rx, ry] = at(view.target + 9, R + 12);
-    parts.push(`<polygon points="${tx},${ty} ${lx},${ly} ${rx},${ry}" fill="${live ? COLORS.target : COLORS.grid}"/>`);
-  }
-  if (!live) {
-    parts.push(message(view.message ?? '', CY, COLORS.muted));
-    return parts.join('');
-  }
-  if (isNumber(view.elevation)) {
-    parts.push(text(CX, CY + 27, `${Math.round(view.elevation)}°`, 12, COLORS.muted, 600));
-  }
-  if (isNumber(view.azimuth)) {
-    const [x, y] = at(view.azimuth, R - 9);
-    parts.push(
-      `<line x1="${CX}" y1="${CY}" x2="${x}" y2="${y}" stroke="${COLORS.antenna}" stroke-width="6" stroke-linecap="round"/>`,
-      `<circle cx="${CX}" cy="${CY}" r="6" fill="${COLORS.antenna}"/>`,
-    );
-  }
-  return parts.join('');
+  return fitted(text, 'msg', x, top, w, color, 12);
 }
 
-function stop(view: KeyView): string {
-  const live = view.state !== 'message';
-  // Always the danger colour while the Drive can be reached; a white outline while a rotator turns.
-  const outline = view.state === 'moving' ? ` stroke="${COLORS.text}" stroke-width="4"` : '';
-  const square = `<rect x="${CX - 30}" y="${CY - 30}" width="60" height="60" rx="10" fill="${live ? COLORS.danger : COLORS.grid}"${outline}/>`;
-  return live ? square : square + message(view.message ?? '', CY, COLORS.muted);
+// ------------------------------------------------------------------ shapes
+
+/** The axis chips (AZ, EL), at the top right; `left` puts them at the top left. */
+function chips(list: string[], o: { left?: boolean; fill?: string; color?: string } = {}): string {
+  const [face, size] = STYLE.chip;
+  const out: string[] = [];
+  const widths = list.map((c) => textWidth(c, face, size) + 14);
+  let x = o.left ? PAD : SIZE - PAD - widths.reduce((a, b) => a + b, 0) - 4 * Math.max(0, list.length - 1);
+  list.forEach((c, i) => {
+    const w = widths[i] ?? 0;
+    out.push(`<rect x="${r1(x)}" y="${PAD}" width="${r1(w)}" height="24" rx="6" fill="${o.fill ?? COLORS.chip}"/>`);
+    out.push(line(c, 'chip', x, PAD + 3, w, o.color ?? COLORS.text));
+    x += w + 4;
+  });
+  return out.join('');
+}
+
+/** Whether the icon set has this icon. */
+export function hasIcon(name: string): boolean {
+  return Object.hasOwn(ICONS, name);
+}
+
+/** An icon of the icon set (24 px grid, stroked), at `size` px. */
+function icon(name: string, x: number, y: number, size: number, color: string): string {
+  const inner = (ICONS as Record<string, string>)[name];
+  if (!inner) return '';
+  const k = Math.round((size / 24) * 1000) / 1000;
+  return `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
+}
+
+const TRIANGLES: Record<Direction, [number, number][]> = {
+  up: [
+    [0, -1],
+    [1, 0.75],
+    [-1, 0.75],
+  ],
+  down: [
+    [0, 1],
+    [1, -0.75],
+    [-1, -0.75],
+  ],
+  left: [
+    [-1, 0],
+    [0.75, -1],
+    [0.75, 1],
+  ],
+  right: [
+    [1, 0],
+    [-0.75, -1],
+    [-0.75, 1],
+  ],
+};
+
+/** A filled triangle pointing left, right, up or down, centred on (cx, cy). */
+function triangle(dir: Direction, cx: number, cy: number, s: number, color: string): string {
+  const d = TRIANGLES[dir].map(([x, y]) => `${r1(cx + x * s)},${r1(cy + y * s)}`).join(' ');
+  return `<polygon points="${d}" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>`;
+}
+
+/** A small arrow at the top right pointing at the bearing: a hint, not a gauge. */
+function hint(deg: number, color: string): string {
+  const a = (deg * Math.PI) / 180;
+  const cx = SIZE - PAD - 14;
+  const cy = PAD + 14;
+  const tip = [cx + 13 * Math.sin(a), cy - 13 * Math.cos(a)];
+  const tail = [cx - 11 * Math.sin(a), cy + 11 * Math.cos(a)];
+  const wing = (d: number) => [(tip[0] ?? 0) - 9 * Math.sin(a + d), (tip[1] ?? 0) + 9 * Math.cos(a + d)];
+  const p = (q: number[]) => q.map(r1).join(' ');
+  return `<path d="M${p(tail)}L${p(tip)}M${p(wing(-0.5))}L${p(tip)}L${p(wing(0.5))}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+function outline(color: string, width: number): string {
+  const h = width / 2;
+  return `<rect x="${h}" y="${h}" width="${SIZE - width}" height="${SIZE - width}" rx="${18 - h}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+}
+
+// ------------------------------------------------------------------ keys
+
+function background(view: KeyView): string {
+  if (view.state === 'at') return COLORS.subtle;
+  switch (view.kind) {
+    case 'stop':
+      return view.state === 'message' ? COLORS.chip : COLORS.danger;
+    case 'keypad':
+      return COLORS.raised;
+    case 'go':
+      return view.invalid ? COLORS.danger : COLORS.primary;
+    case 'turn':
+      return view.state === 'moving' ? COLORS.primary : COLORS.surface;
+    default:
+      return COLORS.surface;
+  }
+}
+
+function body(view: KeyView): string {
+  const dim = view.state === 'message';
+  const ink = dim ? COLORS.ring : COLORS.text;
+  const accent = dim ? COLORS.ring : COLORS.primary;
+  const inner = SIZE - 2 * PAD;
+  switch (view.kind) {
+    case 'preset': {
+      const parts: string[] = [];
+      if (view.number !== undefined) {
+        parts.push(line(String(view.number), 'big', PAD, 18, 60, accent, 'left'));
+        parts.push(chips(view.axes));
+        parts.push(fitted(view.name, 'nameS', PAD, 82, inner, ink, 16));
+      } else {
+        if (view.icon) parts.push(icon(view.icon, PAD, PAD, 40, accent));
+        parts.push(chips(view.axes));
+        parts.push(fitted(view.name, [...view.name].length > 7 ? 'nameS' : 'name', PAD, 62, inner, ink, 16));
+      }
+      if (!dim && view.targets) parts.push(fitted(view.targets, 'target', PAD, 108, inner, COLORS.muted, 14));
+      return parts.join('');
+    }
+    case 'parking':
+      return (
+        icon('parking', PAD, PAD, 40, accent) +
+        chips(view.axes) +
+        fitted(view.name, 'nameS', PAD, 66, inner, ink, 16) +
+        (!dim && view.targets ? fitted(view.targets, 'target', PAD, 108, inner, COLORS.muted, 14) : '')
+      );
+    case 'bearing':
+      return (
+        chips([view.axis], { left: true }) +
+        (view.deg !== undefined ? hint(view.deg, accent) : '') +
+        fitted(view.value, 'big', 0, 42, SIZE, ink, 36) +
+        (!dim && view.point ? fitted(view.point, 'word', PAD, 104, inner, COLORS.muted, 16) : '')
+      );
+    case 'turn': {
+      const color = view.state === 'moving' ? COLORS.onPrimary : ink;
+      return (
+        triangle(view.dir, SIZE / 2, 42, 22, color) +
+        (dim ? '' : fitted(view.value || '—', 'num', 0, 80, SIZE, color, 30))
+      );
+    }
+    case 'stop':
+      return fitted(view.label, 'stop', 4, dim ? 34 : 50, SIZE - 8, dim ? COLORS.muted : COLORS.onPrimary, 22);
+    case 'position': {
+      const color = view.state === 'moving' ? COLORS.primary : ink;
+      if (view.el !== undefined) {
+        return (
+          line('AZ', 'chip', PAD, 32, 30, COLORS.muted, 'left') +
+          fitted(view.az, 'numS', 36, 20, SIZE - 36 - PAD, color, 26, 'right') +
+          line('EL', 'chip', PAD, 92, 30, COLORS.muted, 'left') +
+          fitted(view.el, 'numS', 36, 80, SIZE - 36 - PAD, color, 26, 'right')
+        );
+      }
+      const under =
+        view.state === 'moving' && view.to
+          ? fitted(`→ ${view.to}`, 'target', PAD, 108, inner, COLORS.muted, 14)
+          : view.caption && !dim
+            ? fitted(view.caption, 'msg', PAD, 110, inner, COLORS.muted, 12)
+            : '';
+      return (
+        line('AZ', 'chip', PAD, PAD, 40, COLORS.muted, 'left') + fitted(view.az, 'big', 0, 40, SIZE, color, 36) + under
+      );
+    }
+    case 'keypad':
+      if (view.key === 'delete') {
+        return (
+          `<path d="M48 44L112 44L112 100L48 100L24 72Z" fill="none" stroke="${COLORS.text}" stroke-width="6" stroke-linejoin="round"/>` +
+          `<path d="M66 58L94 86M94 58L66 86" fill="none" stroke="${COLORS.text}" stroke-width="6" stroke-linecap="round"/>`
+        );
+      }
+      return line(view.label, 'digit', 0, view.key === 'decimal' ? 4 : 22, SIZE, COLORS.text);
+    case 'go': {
+      const sent = view.state === 'at';
+      const color = sent ? COLORS.text : COLORS.onPrimary;
+      const chip = chips([view.axis], {
+        left: true,
+        fill: sent ? COLORS.chip : COLORS.onPrimary,
+        color: sent ? COLORS.text : view.invalid ? COLORS.danger : COLORS.primary,
+      });
+      const value = view.value
+        ? fitted(view.value, [...view.value].length > 5 ? 'numS' : 'num', 0, 46, SIZE, color, 26)
+        : line('—', 'num', 0, 46, SIZE, COLORS.emptyValue);
+      const bottom = view.invalid
+        ? fitted(view.invalid, 'chip', PAD, 110, inner, color, 12)
+        : fitted(view.go, 'go', PAD, 102, inner, color, 18);
+      return chip + value + bottom;
+    }
+  }
 }
 
 /** The key image as an SVG document. */
 export function keySvg(view: KeyView): string {
-  const body = view.kind === 'stop' ? stop(view) : rose(view);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}"><rect width="${SIZE}" height="${SIZE}" fill="${COLORS.surface}"/>${body}${label(view.label)}</svg>`;
+  drawn = [];
+  const parts = [`<rect width="${SIZE}" height="${SIZE}" fill="${background(view)}"/>`, body(view)];
+  if (view.state === 'moving' && view.kind !== 'turn') {
+    parts.push(outline(view.kind === 'stop' ? COLORS.text : COLORS.primary, 6));
+  }
+  if (view.state === 'at') parts.push(outline(COLORS.primary, 4));
+  if (view.state === 'message' && view.message) {
+    parts.push(
+      message(view.message, view.kind === 'stop' ? 86 : 104, view.kind === 'stop' ? COLORS.text : COLORS.muted),
+    );
+  }
+  const desc = `<desc>${escapeXml(drawn.join(' | '))}</desc>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${desc}${parts.join('')}</svg>`;
 }
 
 /** The key image as Stream Deck takes it: a data URL. */
@@ -167,10 +453,9 @@ export function keyImage(view: KeyView): string {
   return `data:image/svg+xml;base64,${Buffer.from(keySvg(view), 'utf8').toString('base64')}`;
 }
 
-/** A bearing as the key shows it: "45°", "45° · 30°" or the elevation alone "∠ 30°". */
-export function bearingText(az: number | undefined, el: number | undefined): string {
-  const f = (n: number) => `${Math.round(n * 10) / 10}°`;
-  if (az !== undefined && el !== undefined) return `${f(az)} · ${f(el)}`;
-  if (az !== undefined) return f(az);
-  return el !== undefined ? `∠ ${f(el)}` : '';
+/** Degrees as the keys show them: whole, or with one decimal ("123,5°" with a comma separator). */
+export function degrees(n: number, decimal = '.'): string {
+  const v = Math.round(n * 10) / 10;
+  const s = Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', decimal);
+  return `${s}°`;
 }

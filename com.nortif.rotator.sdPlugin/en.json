@@ -1,16 +1,32 @@
 {
-  "Description": "Move your antenna from Stream Deck: presets, a bearing and Stop, with the live position on the keys. For Nortif Drive, through Nortif Control.",
+  "Description": "Move your antenna from Stream Deck: presets, bearings, turn keys, Parking, a keypad and Stop, with big live numbers on the keys. For Nortif Drive, through Nortif Control.",
   "com.nortif.rotator.preset": {
     "Name": "Preset",
     "Tooltip": "Sends the antenna to one of the Drive's presets."
   },
   "com.nortif.rotator.bearing": {
     "Name": "Bearing",
-    "Tooltip": "Sends the antenna to an azimuth and elevation you choose."
+    "Tooltip": "Sends the antenna to a bearing: 0, 45, 90... 315 degrees, or one you type, with an elevation if you like."
+  },
+  "com.nortif.rotator.turn": {
+    "Name": "Turn",
+    "Tooltip": "Turns the antenna left, right, up or down: one step per press, on and on while held."
   },
   "com.nortif.rotator.stop": {
     "Name": "Stop",
     "Tooltip": "Stops the antenna."
+  },
+  "com.nortif.rotator.parking": {
+    "Name": "Parking",
+    "Tooltip": "Sends the antenna to the Drive's Parking preset."
+  },
+  "com.nortif.rotator.keypad": {
+    "Name": "Keypad",
+    "Tooltip": "A key of the keypad: a digit, the decimal separator, Delete, or Go to send the typed bearing."
+  },
+  "com.nortif.rotator.position": {
+    "Name": "Position",
+    "Tooltip": "Shows the antenna's live azimuth and elevation in big numbers."
   },
   "Localization": {
     "key": {
@@ -24,9 +40,21 @@
       "offline": "Drive offline",
       "fault": "Fault",
       "preset": "Preset",
-      "bearing": "Bearing",
       "stop": "Stop",
-      "north": "N"
+      "parking": "Parking",
+      "noParking": "No Parking preset",
+      "noElevation": "No elevation",
+      "go": "GO",
+      "sent": "Sent",
+      "decimal": ".",
+      "pointN": "N",
+      "pointNE": "NE",
+      "pointE": "E",
+      "pointSE": "SE",
+      "pointS": "S",
+      "pointSW": "SW",
+      "pointW": "W",
+      "pointNW": "NW"
     },
     "pi": {
       "token": "API token",
@@ -53,7 +81,26 @@
       "elevationRange": "0 to 180°",
       "rotator": "Rotator",
       "bearingHelp": "Leave a field empty to move only the other axis.",
-      "stopHelp": "Stops every rotator of the Drive."
+      "stopHelp": "Stops every rotator of the Drive.",
+      "bearing": "Bearing",
+      "other": "Other…",
+      "direction": "Direction",
+      "left": "Left",
+      "right": "Right",
+      "up": "Up",
+      "down": "Down",
+      "step": "Step",
+      "turnHelp": "Press: one step. Hold: turns until you let go. Up and Down need an elevation rotator.",
+      "rotators": "Rotators",
+      "allRotators": "All rotators",
+      "parkingHelp": "Parking presets are set up in Nortif Control.",
+      "key": "Key",
+      "decimalKey": "Decimal separator",
+      "deleteKey": "Delete",
+      "goKey": "Go",
+      "axis": "Axis",
+      "keypadHelp": "The keypad keys of one Stream Deck type one value; Go sends it.",
+      "positionHelp": "Shows the antenna's position. Pressing it does nothing."
     }
   }
 }

@@ -1,11 +1,13 @@
 // What all keys share: the account of the token in the global settings, what it may see (stations, Drives, their
-// configuration), one Mover per rotator, and the commands that move a whole Drive (preset, Stop).
+// configuration), one Mover per rotator, the commands that move a whole Drive (preset, Parking, Stop) and what the
+// Keypad keys of each Stream Deck typed.
 
 import { Account } from './control/account.ts';
 import { type Channel, type Command, type CommandRequest, NortifApiError, type Station } from './control/api.ts';
 import type { StreamLog } from './control/live.ts';
 import { Mover, type MoverEvent } from './control/mover.ts';
-import { DriveInfo } from './drive.ts';
+import { DriveInfo, type Preset } from './drive.ts';
+import { KeypadEntry } from './keypad.ts';
 
 /** Where the token stands. */
 export type AccountStatus =
@@ -60,6 +62,7 @@ export class Hub {
   #stations: Cached<Station[]> | null = null;
   readonly #drives = new Map<string, Cached<DriveEntry[]>>();
   readonly #details = new Map<string, Cached<DriveInfo>>();
+  readonly #keypads = new Map<string, KeypadEntry>();
 
   /** @param options.baseUrl for tests only */
   constructor(options: { log?: StreamLog; baseUrl?: string } = {}) {
@@ -229,6 +232,23 @@ export class Hub {
     return account.client.sendCommand(deviceId, { name: 'goto_preset', args: { preset: presetId } });
   }
 
+  /** Sends a Drive to its Parking presets, one after the other (one per rotator, or one for an az/el pair). */
+  async park(deviceId: string, presets: Preset[]): Promise<Command[]> {
+    const done: Command[] = [];
+    for (const p of presets) done.push(await this.preset(deviceId, p.id));
+    return done;
+  }
+
+  /** What the Keypad keys of one Stream Deck (its device ID) typed. */
+  keypad(device: string): KeypadEntry {
+    let entry = this.#keypads.get(device);
+    if (!entry) {
+      entry = new KeypadEntry();
+      this.#keypads.set(device, entry);
+    }
+    return entry;
+  }
+
   /** Stops every rotator of a Drive; after a 429, tries once more after Retry-After. Throws NortifApiError. */
   async stopDrive(deviceId: string): Promise<Command> {
     const account = this.#need();
@@ -247,6 +267,8 @@ export class Hub {
   async close(): Promise<void> {
     for (const m of this.#movers.values()) m.mover.close();
     this.#movers.clear();
+    for (const k of this.#keypads.values()) k.dispose();
+    this.#keypads.clear();
     const a = this.account;
     this.account = null;
     await a?.close();

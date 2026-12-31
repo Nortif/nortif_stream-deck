@@ -1,21 +1,21 @@
-// What the three actions share: one KeyController per key, and their property inspector's messages.
+// What every action shares: one KeyController per key, and their property inspector's messages.
 
 import streamDeck, {
   type DidReceiveSettingsEvent,
   type KeyDownEvent,
+  type KeyUpEvent,
   type PropertyInspectorDidAppearEvent,
   type SendToPluginEvent,
   SingletonAction,
   type WillAppearEvent,
   type WillDisappearEvent,
 } from '@elgato/streamdeck';
-import type { KeyKind } from '../draw.ts';
 import type { Hub } from '../hub.ts';
-import { isDataSource, items, refresh } from '../inspector.ts';
+import { isDataSource, items, type PiText, refresh } from '../inspector.ts';
 import { KeyController, type KeyText } from '../key.ts';
-import type { BearingSettings, PresetSettings } from '../settings.ts';
+import type { ActionKind, KeySettings } from '../settings.ts';
 
-type Settings = PresetSettings & BearingSettings;
+type Settings = KeySettings;
 /** The SDK's JSON value type (not exported by @elgato/streamdeck). */
 type JsonValue = Parameters<typeof streamDeck.ui.sendToPropertyInspector>[0];
 
@@ -24,12 +24,15 @@ export function translate(key: KeyText): string {
   return streamDeck.i18n.translate(`key.${key}`);
 }
 
+/** Texts of the inspector's list items, in Stream Deck's language. */
+const piText: PiText = (path) => streamDeck.i18n.translate(path);
+
 export class NortifAction extends SingletonAction<Settings> {
-  readonly #kind: KeyKind;
+  readonly #kind: ActionKind;
   readonly #hub: Hub;
   readonly #keys = new Map<string, KeyController>();
 
-  constructor(kind: KeyKind, hub: Hub) {
+  constructor(kind: ActionKind, hub: Hub) {
     super();
     this.#kind = kind;
     this.#hub = hub;
@@ -48,6 +51,7 @@ export class NortifAction extends SingletonAction<Settings> {
         settings: ev.payload.settings,
         translate,
         log: (m) => streamDeck.logger.warn(m),
+        device: action.device.id,
       }),
     );
   }
@@ -61,15 +65,26 @@ export class NortifAction extends SingletonAction<Settings> {
     await this.#keys.get(ev.action.id)?.press();
   }
 
+  override async onKeyUp(ev: KeyUpEvent<Settings>): Promise<void> {
+    await this.#keys.get(ev.action.id)?.release();
+  }
+
   override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): Promise<void> {
     this.#keys.get(ev.action.id)?.setSettings(ev.payload.settings);
     // The station or the Drive may have changed: the inspector's lists follow.
-    await refresh(this.#hub, this.#kind, ev.payload.settings, (m) => streamDeck.ui.sendToPropertyInspector(m));
+    await refresh(
+      this.#hub,
+      this.#kind,
+      ev.payload.settings,
+      (m) => streamDeck.ui.sendToPropertyInspector(m),
+      false,
+      piText,
+    );
   }
 
   override async onPropertyInspectorDidAppear(ev: PropertyInspectorDidAppearEvent<Settings>): Promise<void> {
     const settings = await ev.action.getSettings();
-    await refresh(this.#hub, this.#kind, settings, (m) => streamDeck.ui.sendToPropertyInspector(m), true);
+    await refresh(this.#hub, this.#kind, settings, (m) => streamDeck.ui.sendToPropertyInspector(m), true, piText);
   }
 
   override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, Settings>): Promise<void> {
@@ -80,14 +95,14 @@ export class NortifAction extends SingletonAction<Settings> {
       // An sdpi-components data source asks for its items.
       let list: Awaited<ReturnType<typeof items>> = [];
       try {
-        list = await items(this.#hub, event, settings, payload?.isRefresh === true);
+        list = await items(this.#hub, event, settings, payload?.isRefresh === true, piText);
       } catch {
         list = [];
       }
       await streamDeck.ui.sendToPropertyInspector({ event, items: list });
     } else if (event === 'refresh') {
       await this.#hub.check();
-      await refresh(this.#hub, this.#kind, settings, (m) => streamDeck.ui.sendToPropertyInspector(m), true);
+      await refresh(this.#hub, this.#kind, settings, (m) => streamDeck.ui.sendToPropertyInspector(m), true, piText);
     }
   }
 
@@ -96,6 +111,6 @@ export class NortifAction extends SingletonAction<Settings> {
     const open = streamDeck.ui.action;
     if (!open || open.manifestId !== this.manifestId) return;
     const settings = (await open.getSettings()) as Settings;
-    await refresh(this.#hub, this.#kind, settings, (m) => streamDeck.ui.sendToPropertyInspector(m));
+    await refresh(this.#hub, this.#kind, settings, (m) => streamDeck.ui.sendToPropertyInspector(m), false, piText);
   }
 }

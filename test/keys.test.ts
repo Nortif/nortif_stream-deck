@@ -4,12 +4,17 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { KeyView } from '../src/draw.ts';
 import { Hub } from '../src/hub.ts';
-import { type InspectorMessage, refresh } from '../src/inspector.ts';
-import { KeyController, type KeyText } from '../src/key.ts';
-import type { BearingSettings, PresetSettings } from '../src/settings.ts';
+import { type InspectorMessage, items, refresh } from '../src/inspector.ts';
+import { HOLD_MS, KeyController, type KeyText } from '../src/key.ts';
+import type { ActionKind, KeySettings } from '../src/settings.ts';
 import { DRIVE, DRIVE_CONFIG, type Fake, STATION, sleep, startFake, TOKEN, waitFor } from './fake-control.ts';
 
-type Settings = PresetSettings & BearingSettings;
+type Settings = KeySettings;
+
+/** The texts a key image names in its description. */
+const descOf = (svg: string) => svg.match(/<desc>([^<]*)<\/desc>/)?.[1] ?? '';
+/** A field of the view, whatever its kind. */
+const field = (view: KeyView, name: string): unknown => (view as unknown as Record<string, unknown>)[name];
 
 describe('keys', () => {
   let fake: Fake;
@@ -31,7 +36,7 @@ describe('keys', () => {
   });
 
   /** A key with a host that records its images and alerts; texts are their keys. */
-  function key(kind: KeyView['kind'], settings: Settings) {
+  function key(kind: ActionKind, settings: Settings, device = 'deck-1') {
     const host = { images: [] as string[], alerts: 0 };
     const controller = new KeyController({
       kind,
@@ -45,10 +50,12 @@ describe('keys', () => {
         },
       },
       settings,
-      translate: (k: KeyText) => `[${k}]`,
+      translate: (k: KeyText) => (k === 'decimal' ? ',' : `[${k}]`),
+      device,
     });
     keys.push(controller);
-    return { controller, host, svg: () => Buffer.from(host.images.at(-1)?.split(',')[1] ?? '', 'base64').toString() };
+    const svg = () => Buffer.from(host.images.at(-1)?.split(',')[1] ?? '', 'base64').toString();
+    return { controller, host, svg, desc: () => descOf(svg()) };
   }
 
   const drive = { station: STATION, drive: DRIVE };
@@ -76,11 +83,11 @@ describe('keys', () => {
     k.controller.setSettings({ ...drive, preset: 'p1' });
     await live(k.controller);
     const view = k.controller.view();
-    assert.equal(view.label, 'Europe');
-    assert.equal(view.target, 45);
-    assert.equal(view.azimuth, 100);
-    assert.equal(view.state, 'ready');
-    await waitFor(() => k.svg().includes('>Europe<'));
+    assert.deepEqual(
+      [field(view, 'name'), field(view, 'icon'), field(view, 'axes'), field(view, 'targets'), view.state],
+      ['Europe', 'dx', ['AZ'], '45°', 'ready'],
+    );
+    await waitFor(() => k.desc() === 'AZ | Europe | 45°');
   });
 
   it('a preset that no longer exists asks to be set up', async () => {
@@ -110,7 +117,8 @@ describe('keys', () => {
     await hub.setToken(TOKEN);
     const k = key('bearing', { ...drive, azimuth: '120', elevation: '20,5' });
     await live(k.controller);
-    assert.equal(k.controller.view().label, '120° · 20.5°');
+    assert.equal(field(k.controller.view(), 'value'), '120°');
+    assert.equal(field(k.controller.view(), 'point'), '[pointSE] · 20,5°');
     await k.controller.press();
     await waitFor(() => commands().length === 1);
     assert.deepEqual(commands()[0], {
@@ -144,7 +152,7 @@ describe('keys', () => {
     const stop = key('stop', drive);
     await live(bearing.controller);
     await live(stop.controller);
-    assert.equal(stop.controller.view().label, 'Tower');
+    assert.equal(field(stop.controller.view(), 'label'), '[STOP]');
     await bearing.controller.press();
     await waitFor(() => commands().length === 1);
     await waitFor(() => stop.controller.view().state === 'moving');
@@ -203,6 +211,134 @@ describe('keys', () => {
     assert.equal(k.host.alerts, 1);
   });
 
+  it('Bearing offers the eight bearings: 90 is East', async () => {
+    await hub.setToken(TOKEN);
+    const k = key('bearing', { ...drive, bearing: '90' });
+    await live(k.controller);
+    assert.equal(field(k.controller.view(), 'point'), '[pointE]');
+    await k.controller.press();
+    await waitFor(() => commands().length === 1);
+    assert.deepEqual(commands()[0]?.args, { ch: 1, deg: 90 });
+  });
+
+  it('Parking sends the Drive to its Parking preset and shows it reached', async () => {
+    await hub.setToken(TOKEN);
+    const k = key('parking', drive);
+    await live(k.controller);
+    assert.deepEqual(field(k.controller.view(), 'axes'), ['AZ', 'EL']);
+    await k.controller.press();
+    assert.deepEqual(commands(), [{ name: 'goto_preset', args: { preset: 'p3' } }]);
+    await waitFor(() => k.controller.view().state === 'at', 3000);
+  });
+
+  it('Parking without a Parking preset says so', async () => {
+    fake.state.config = { ...structuredClone(DRIVE_CONFIG), presets: [] };
+    await hub.setToken(TOKEN);
+    const k = key('parking', drive);
+    await waitFor(() => k.controller.view().message === '[noParking]');
+    await k.controller.press();
+    assert.equal(k.host.alerts, 1);
+  });
+
+  it('Turn makes one step per press, from the live position', async () => {
+    await hub.setToken(TOKEN);
+    const k = key('turn', { ...drive, direction: 'left', step: '15' });
+    await live(k.controller);
+    assert.equal(field(k.controller.view(), 'value'), '100°');
+    await k.controller.press();
+    await k.controller.release();
+    await waitFor(() => commands().length === 1);
+    assert.deepEqual(commands()[0]?.args, { ch: 1, deg: 85 });
+    await sleep(HOLD_MS + 300);
+    assert.equal(commands().length, 1, 'a short press sends no Stop');
+  });
+
+  it('Turn held keeps turning and stops when released', async () => {
+    fake.state.speedDegS = 20;
+    await hub.setToken(TOKEN);
+    const k = key('turn', { ...drive, direction: 'up', step: '5' });
+    await live(k.controller);
+    await k.controller.press();
+    await sleep(HOLD_MS + 1600);
+    await k.controller.release();
+    await waitFor(() => commands().some((c) => c.name === 'stop'));
+    const moves = commands().filter((c) => c.name === 'rotate');
+    assert.ok(moves.length >= 2, `${moves.length} moves while held`);
+    assert.deepEqual(moves[0]?.args, { ch: 2, deg: 15 }, 'the elevation starts at 10°');
+    assert.equal(commands().at(-1)?.name, 'stop');
+    assert.equal(k.host.alerts, 0);
+  });
+
+  it('Turn stops the rotator if it turns the other way', async () => {
+    fake.state.simulate = false;
+    await hub.setToken(TOKEN);
+    const k = key('turn', { ...drive, direction: 'left' });
+    await live(k.controller);
+    await k.controller.press();
+    await k.controller.release();
+    fake.push('state', {
+      type: 'state',
+      device_id: DRIVE,
+      state: {
+        ts: new Date().toISOString(),
+        rotators: [{ ch: 1, state: 'moving_cw', position_deg: 101, target_deg: 90, current_a: 0.5 }],
+      },
+    });
+    await waitFor(() => commands().some((c) => c.name === 'stop'));
+    await waitFor(() => k.host.alerts === 1);
+  });
+
+  it('Turn up without an elevation rotator says so', async () => {
+    fake.state.config = { ...structuredClone(DRIVE_CONFIG), rotators: [DRIVE_CONFIG.rotators[0]] };
+    await hub.setToken(TOKEN);
+    const k = key('turn', { ...drive, direction: 'up' });
+    await waitFor(() => k.controller.view().message === '[noElevation]');
+  });
+
+  it('the Keypad keys of one Stream Deck type a bearing and Go sends it', async () => {
+    await hub.setToken(TOKEN);
+    const go = key('keypad', { ...drive, key: 'go' });
+    const other = key('keypad', { key: '9' }, 'deck-2');
+    const keys = Object.fromEntries(
+      ['1', '2', '3', 'decimal', '5'].map((k) => [k, key('keypad', { key: k })]),
+    ) as Record<string, ReturnType<typeof key>>;
+    await live(go.controller);
+    assert.equal(field(go.controller.view(), 'value'), '');
+    for (const k of ['1', '2', '3', 'decimal', '5']) await keys[k]?.controller.press();
+    await other.controller.press();
+    assert.equal(field(go.controller.view(), 'value'), '123,5°', 'another Stream Deck types its own value');
+    await waitFor(() => go.desc() === 'AZ | 123,5° | [go]');
+    assert.equal(descOf(keys.decimal?.svg() ?? ''), ',');
+    await go.controller.press();
+    await waitFor(() => commands().length === 1);
+    assert.deepEqual(commands()[0]?.args, { ch: 1, deg: 123.5 });
+    assert.equal(field(go.controller.view(), 'go'), '[sent]');
+    assert.equal(go.controller.view().state, 'at');
+  });
+
+  it('a Go key refuses a value out of range', async () => {
+    await hub.setToken(TOKEN);
+    const go = key('keypad', { ...drive, key: 'go' });
+    const four = key('keypad', { key: '4' });
+    await live(go.controller);
+    for (let i = 0; i < 3; i++) await four.controller.press();
+    assert.equal(field(go.controller.view(), 'invalid'), '0–360°');
+    await go.controller.press();
+    assert.equal(go.host.alerts, 1);
+    assert.equal(commands().length, 0);
+  });
+
+  it('Position shows the live azimuth and elevation', async () => {
+    await hub.setToken(TOKEN);
+    const k = key('position', drive);
+    await live(k.controller);
+    const view = k.controller.view();
+    assert.deepEqual([field(view, 'az'), field(view, 'el')], ['100°', '10°']);
+    await k.controller.press();
+    assert.equal(commands().length, 0);
+    assert.equal(k.host.alerts, 0);
+  });
+
   it('draws at most four images a second', async () => {
     await hub.setToken(TOKEN);
     const k = key('bearing', { ...drive, azimuth: '10' });
@@ -240,7 +376,7 @@ describe('property inspector', () => {
     await fake.close();
   });
 
-  async function messages(kind: KeyView['kind'], settings: Settings): Promise<InspectorMessage[]> {
+  async function messages(kind: ActionKind, settings: Settings): Promise<InspectorMessage[]> {
     const sent: InspectorMessage[] = [];
     await refresh(hub, kind, settings, (m) => {
       sent.push(m);
@@ -283,11 +419,50 @@ describe('property inspector', () => {
     ]);
   });
 
-  it('tells the Bearing inspector what the Drive has', async () => {
+  it('tells the Bearing inspector what the Drive has and which rows to show', async () => {
     await hub.setToken(TOKEN);
-    const sent = await messages('bearing', { station: STATION, drive: DRIVE });
+    const sent = await messages('bearing', { station: STATION, drive: DRIVE, bearing: 'other' });
+    assert.equal(sent[1]?.event, 'getBearings');
     assert.deepEqual(sent.at(-2), { event: 'getRotators', items: [{ label: 'Azimuth', value: '1' }] });
-    assert.deepEqual(sent.at(-1), { event: 'drive', elevation: true, rotators: 1 });
+    assert.deepEqual(sent.at(-1), {
+      event: 'show',
+      rows: { 'azimuth-item': true, 'elevation-item': true, 'bearing-help': true, 'rotator-item': false },
+    });
+  });
+
+  it('offers the fixed lists without a token', async () => {
+    const bearings = await items(hub, 'getBearings', {});
+    assert.equal(bearings.length, 9);
+    assert.deepEqual(bearings[1], { label: '45°  NE', value: '45' });
+    assert.deepEqual(bearings.at(-1), { label: 'Other…', value: 'other' });
+    assert.deepEqual(
+      (await items(hub, 'getKeys', {})).map((i) => i.value),
+      ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'decimal', 'delete', 'go'],
+    );
+    assert.equal((await items(hub, 'getSteps', {})).length, 6);
+  });
+
+  it('a digit key needs no Drive: its inspector shows only the key', async () => {
+    await hub.setToken(TOKEN);
+    const sent = await messages('keypad', { key: '7' });
+    assert.deepEqual(
+      sent.map((m) => m.event),
+      ['account', 'getKeys', 'getAxes', 'show'],
+    );
+    assert.deepEqual(sent.at(-1), {
+      event: 'show',
+      rows: { 'go-items': false, 'axis-item': false, 'rotator-item': false },
+    });
+  });
+
+  it('lists the rotators a Parking key can park', async () => {
+    await hub.setToken(TOKEN);
+    const list = await items(hub, 'getParkingRotators', { station: STATION, drive: DRIVE });
+    assert.deepEqual(list, [
+      { label: 'All rotators', value: 'all' },
+      { label: 'Azimuth', value: '1' },
+      { label: 'Elevation', value: '2' },
+    ]);
   });
 
   it('before a station is chosen: empty Drive list', async () => {
