@@ -136,7 +136,8 @@ png(
 // Gallery 1: the app with the actions.
 png(
   page(`${heading('Seven actions for your Nortif Drive', 'Presets, bearings, Turn, Stop, Parking, a keypad and the live position.')}
-    ${shot('overview.en.png', [620, 32, 1940, 740], 120, 280, 1680)}`),
+    ${shot('overview.en.png', [655, 240, 709, 424], 120, 300, 1040)}
+    ${shot('overview.en.png', [1930, 90, 630, 590], 1240, 300, 560)}`),
   'gallery-1-actions.png',
   W,
 );
