@@ -150,7 +150,10 @@ test('keys show the Drive and send Preset, Bearing, Turn, Parking, Keypad and St
 
 test('the keys of a bundled profile work without setup: the Drive for all keys, presets by position, Next page', async (t) => {
   const fake = await startFake();
-  fake.state.config = structuredClone(DRIVE_CONFIG);
+  const config = structuredClone(DRIVE_CONFIG) as unknown as { presets: Record<string, unknown>[] };
+  // the Drive's second preset follows the Moon: its key starts the tracking
+  config.presets.splice(1, 0, { id: 'p7', name: 'Moon', follow: { id: 'c_moon', az_ch: 1, el_ch: 2 } });
+  fake.state.config = config;
   const host = await StreamDeckHost.start(dir, { NORTIF_API_URL: fake.url });
   t.after(async () => {
     host.close();
@@ -190,4 +193,17 @@ test('the keys of a bundled profile work without setup: the Drive for all keys, 
   host.send(event('keyUp', 'preset', 0));
   for (let i = 0; i < 100 && fake.state.commands.length === 0; i++) await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(fake.state.commands[0]?.body, { name: 'goto_preset', args: { preset: 'p1' } });
+
+  const moon = (name: string) => ({
+    ...event(name, 'preset', 1),
+    context: 'key-moon',
+    payload: { ...event(name, 'preset', 1).payload, settings: { preset: 'slot2' } },
+  });
+  host.send(moon('willAppear'));
+  await host.waitFor(image('key-moon', 'AZ | EL | Moon'));
+  host.send(moon('keyDown'));
+  host.send(moon('keyUp'));
+  for (let i = 0; i < 100 && fake.state.trackings.length === 0; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(fake.state.trackings, [{ body: 'moon', az_ch: 1, el_ch: 2 }]);
+  assert.equal(fake.state.commands.length, 1);
 });

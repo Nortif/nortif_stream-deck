@@ -62,8 +62,7 @@
       "pageOverview": "Vue d'ensemble",
       "pageTurn": "Rotation",
       "pagePresets": "Préréglages",
-      "pageKeypad": "Pavé numérique",
-      "onlyInControl": "Seulement dans Nortif Control"
+      "pageKeypad": "Pavé numérique"
     },
     "pi": {
       "token": "Jeton d’API",
@@ -83,7 +82,7 @@
       "drive": "Drive",
       "preset": "Préréglage",
       "choose": "Choisir…",
-      "presetHelp": "Les préréglages se configurent dans Nortif Control. Un préréglage qui suit un satellite ou la Lune ne démarre que dans Nortif Control. Par position, seuls les préréglages fixes comptent.",
+      "presetHelp": "Les préréglages se configurent dans Nortif Control. Par position, une touche prend le préréglage du Drive à cette place, dans l’ordre du Drive. Un préréglage qui suit un satellite ou la Lune lance le suivi.",
       "azimuth": "Azimut",
       "elevation": "Élévation",
       "azimuthRange": "0 à 360°",

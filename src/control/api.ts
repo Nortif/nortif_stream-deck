@@ -182,6 +182,26 @@ export type CommandRequest =
   | { name: 'goto_preset'; args: { preset: string }; expires_in_s?: number }
   | { name: 'clear_fault'; args?: { ch?: Channel }; expires_in_s?: number };
 
+/** What a Drive follows (`TrackingRequest` of `POST /v1/devices/{id}/tracking`): a satellite or a celestial body. */
+export interface TrackingRequest {
+  norad_id?: number;
+  body?: string;
+  az_ch: Channel;
+  el_ch?: Channel;
+}
+
+/** A tracking as Nortif Control reports it (`Tracking` in the OpenAPI document). */
+export interface Tracking {
+  device_id: string;
+  norad_id: number | null;
+  body: string | null;
+  name: string;
+  az_ch: Channel;
+  el_ch: Channel | null;
+  rise: string;
+  set: string;
+}
+
 // ----------------------------------------------------------------------------------------------- the client
 
 export interface ClientOptions {
@@ -267,6 +287,14 @@ export class ControlClient {
       body: command,
       headers: { 'idempotency-key': idempotencyKey },
     });
+  }
+
+  /**
+   * Starts tracking a satellite or a celestial body (control scope, operator and above): Nortif Control turns the
+   * antenna pass after pass until a Stop or another move. Replaces the tracking the Drive follows.
+   */
+  startTracking(deviceId: string, request: TrackingRequest): Promise<Tracking> {
+    return this.request('POST', `/v1/devices/${encodeURIComponent(deviceId)}/tracking`, { body: request });
   }
 
   /** Opens `GET /v1/stations/{id}/live` (Server-Sent Events) and answers the response once its headers arrive. */

@@ -3,7 +3,15 @@
 // Keypad keys of each Stream Deck typed.
 
 import { Account } from './control/account.ts';
-import { type Channel, type Command, type CommandRequest, NortifApiError, type Station } from './control/api.ts';
+import {
+  type Channel,
+  type Command,
+  type CommandRequest,
+  NortifApiError,
+  type Station,
+  type Tracking,
+  type TrackingRequest,
+} from './control/api.ts';
 import type { StreamLog } from './control/live.ts';
 import { Mover, type MoverEvent } from './control/mover.ts';
 import { DriveInfo, type Preset } from './drive.ts';
@@ -297,6 +305,13 @@ export class Hub {
     const account = this.#need();
     this.#cancelMoves(deviceId);
     return account.client.sendCommand(deviceId, { name: 'goto_preset', args: { preset: presetId } });
+  }
+
+  /** Starts a preset that follows a satellite or a celestial body: Nortif Control tracks it. Throws NortifApiError. */
+  track(deviceId: string, request: TrackingRequest): Promise<Tracking> {
+    const account = this.#need();
+    this.#cancelMoves(deviceId);
+    return account.client.startTracking(deviceId, request);
   }
 
   /** Sends a Drive to its Parking presets, one after the other (one per rotator, or one for an az/el pair). */

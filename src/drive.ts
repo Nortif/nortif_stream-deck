@@ -2,7 +2,7 @@
 // the azimuth and which the elevation, its presets (icon, Parking) and the rotators' ranges. Same rules as the Home
 // Assistant integration.
 
-import type { Channel, DeviceDetail, Telemetry } from './control/api.ts';
+import type { Channel, DeviceDetail, Telemetry, TrackingRequest } from './control/api.ts';
 import { rotatorOf } from './control/live.ts';
 import { azimuthDiff } from './control/shaper.ts';
 
@@ -31,8 +31,16 @@ export interface Preset {
   /** Its name, numbered when two presets share it: "Europe", "Europe (2)". */
   label: string;
   targets: PresetTarget[];
-  /** A preset that follows something (a heading or an object) instead of fixed targets. */
+  /** A preset that follows something (a satellite or a celestial body) instead of fixed targets. */
   follow: boolean;
+  /**
+   * What Nortif Control tracks for a preset that follows a satellite (`follow.id` "s" and its NORAD number) or a
+   * celestial body ("c_moon"): the body of `POST /v1/devices/{id}/tracking`. Undefined for a fixed preset, and for a
+   * follow entry it cannot read.
+   */
+  tracking?: TrackingRequest;
+  /** The rotators the preset moves: its targets' channels, or its follow entry's azimuth and elevation rotators. */
+  channels: Channel[];
   /** Its icon: a category of the icon set (`dx`, `home`...) or a number icon (`n1` to `n5`). */
   category: string | undefined;
   /** The Parking preset of its rotators (config v10 `parking`; before it, the category `parking`). */
@@ -59,6 +67,8 @@ export class DriveInfo {
   readonly rotators: RotatorConfig[];
   readonly presets: Preset[];
   readonly channels: AxisChannels;
+  /** Presets per rotator (config v10 and later, `rotators[].auto_park`): five per rotator or per az/el pair. */
+  readonly #grouped: boolean;
 
   constructor(detail: Pick<DeviceDetail, 'id' | 'uid' | 'name' | 'config'>) {
     const config = record(detail.config) ?? {};
@@ -67,6 +77,7 @@ export class DriveInfo {
     this.rotators = DriveInfo.#rotators(config.rotators);
     this.presets = DriveInfo.#presets(config.presets);
     this.channels = axisChannels(this.rotators);
+    this.#grouped = Array.isArray(config.rotators) && config.rotators.some((r) => record(r)?.auto_park !== undefined);
   }
 
   /** Enabled rotators of the configuration. Without a configuration: one rotator on channel 1. */
@@ -116,11 +127,17 @@ export class DriveInfo {
         }
       }
       const category = typeof p.category === 'string' && p.category ? p.category : undefined;
+      const follow = p.follow !== undefined && !!p.follow;
+      const tracking = follow ? trackingOf(record(p.follow)) : undefined;
       list.push({
         id,
         label: n === 1 ? name : `${name} (${n})`,
         targets,
-        follow: p.follow !== undefined && !!p.follow,
+        follow,
+        tracking,
+        channels: tracking
+          ? [tracking.az_ch, ...(tracking.el_ch ? [tracking.el_ch] : [])]
+          : [...new Set(targets.map((t) => t.ch))],
         category,
         parking: p.parking === true || category === 'parking',
       });
@@ -133,12 +150,28 @@ export class DriveInfo {
   }
 
   /**
-   * The n-th preset (from 1) in Nortif Control's order, counting only presets a key can send: Parking presets have
-   * their own key, and presets that follow a satellite or the Moon start only in Nortif Control (tracking needs a
-   * signed-in session, not a token).
+   * The n-th preset (from 1) as the Drive lists it: on config v10 and later the n-th preset of the azimuth rotator's
+   * group (the az/el pair's, keyed by its azimuth rotator; five per group), before v10 the n-th preset of the Drive.
+   * Parking presets and presets that follow a satellite or a celestial body keep their places.
    */
   presetAt(n: number): Preset | undefined {
-    return this.presets.filter((p) => !p.parking && !p.follow)[n - 1];
+    if (!this.#grouped) return this.presets[n - 1];
+    const az = this.channels.az;
+    return az === undefined ? undefined : this.presets.filter((p) => this.#group(p) === az)[n - 1];
+  }
+
+  /**
+   * The group of a preset (config v10): the rotator it moves, or the pair's azimuth rotator when it moves the az/el
+   * pair; undefined for a preset without rotators or on two rotators that are not a pair. As `presetGroup` of the
+   * device schemas.
+   */
+  #group(preset: Preset): Channel | undefined {
+    const chans = preset.tracking ? [preset.tracking.az_ch] : preset.channels;
+    if (chans.length === 0) return undefined;
+    const { az, el } = this.channels;
+    const pair = this.rotators.length === 2 && az !== undefined && el !== undefined;
+    if (pair && chans.every((c) => c === az || c === el)) return az;
+    return chans.length === 1 ? chans[0] : undefined;
   }
 
   rotator(ch: number): RotatorConfig | undefined {
@@ -158,9 +191,7 @@ export class DriveInfo {
 
   /** The axes a preset moves, azimuth first: ["AZ", "EL"]. */
   presetAxes(preset: Preset): string[] {
-    const chs = [...new Set(preset.targets.map((t) => t.ch))].sort((a, b) =>
-      a === this.channels.el ? 1 : b === this.channels.el ? -1 : a - b,
-    );
+    const chs = [...preset.channels].sort((a, b) => (a === this.channels.el ? 1 : b === this.channels.el ? -1 : a - b));
     return chs.map((ch) => this.axisLabel(ch));
   }
 
@@ -218,4 +249,18 @@ export function axisChannels(rotators: RotatorConfig[]): AxisChannels {
     if (other) channels.az = other.ch;
   }
   return channels;
+}
+
+/**
+ * The tracking request of a follow entry (`{ id, az_ch, el_ch }` of a config v8 preset): `s25544` is the satellite
+ * with NORAD number 25544, `c_moon` the celestial body `moon`. As the Nortif Control web app maps it.
+ */
+export function trackingOf(follow: Record<string, unknown> | undefined): TrackingRequest | undefined {
+  if (!follow || typeof follow.id !== 'string' || !isChannel(follow.az_ch)) return undefined;
+  const el = isChannel(follow.el_ch) && follow.el_ch !== follow.az_ch ? { el_ch: follow.el_ch } : {};
+  const sat = /^s([1-9][0-9]{0,8})$/.exec(follow.id);
+  if (sat) return { norad_id: Number(sat[1]), az_ch: follow.az_ch, ...el };
+  const body = /^c_([a-z_]+)$/.exec(follow.id);
+  if (body?.[1]) return { body: body[1], az_ch: follow.az_ch, ...el };
+  return undefined;
 }

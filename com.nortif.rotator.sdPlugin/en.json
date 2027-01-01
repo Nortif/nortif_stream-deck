@@ -62,8 +62,7 @@
       "pageOverview": "Overview",
       "pageTurn": "Turn",
       "pagePresets": "Presets",
-      "pageKeypad": "Keypad",
-      "onlyInControl": "Only in Nortif Control"
+      "pageKeypad": "Keypad"
     },
     "pi": {
       "token": "API token",
@@ -83,7 +82,7 @@
       "drive": "Drive",
       "preset": "Preset",
       "choose": "Choose…",
-      "presetHelp": "Presets are set up in Nortif Control. A preset that follows a satellite or the Moon starts only in Nortif Control. By position, only fixed presets count.",
+      "presetHelp": "Presets are set up in Nortif Control. By position, a key takes the Drive's preset at that place, as the Drive lists it. A preset that follows a satellite or the Moon starts the tracking.",
       "azimuth": "Azimuth",
       "elevation": "Elevation",
       "azimuthRange": "0 to 360°",

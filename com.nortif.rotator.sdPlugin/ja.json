@@ -62,8 +62,7 @@
       "pageOverview": "概要",
       "pageTurn": "回転",
       "pagePresets": "プリセット",
-      "pageKeypad": "テンキー",
-      "onlyInControl": "Nortif Control のみ"
+      "pageKeypad": "テンキー"
     },
     "pi": {
       "token": "API トークン",
@@ -83,7 +82,7 @@
       "drive": "Drive",
       "preset": "プリセット",
       "choose": "選択…",
-      "presetHelp": "プリセットは Nortif Control で設定します。衛星や月を追うプリセットは Nortif Control でのみ開始できます。位置で選ぶ場合は固定プリセットだけを数えます。",
+      "presetHelp": "プリセットは Nortif Control で設定します。位置で選ぶと、Drive が並べる順でその位置のプリセットを使います。衛星や月を追うプリセットは追尾を開始します。",
       "azimuth": "方位角",
       "elevation": "仰角",
       "azimuthRange": "0〜360°",

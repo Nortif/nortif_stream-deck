@@ -266,37 +266,53 @@ describe('keys', () => {
     assert.equal(await hub.chosenVisible(), true);
   });
 
-  it('Preset by position: the n-th preset of the Drive, Parking left out; a missing one says so', async () => {
+  it('Preset by position: the n-th preset as the Drive lists it, Parking at its place; a missing one says so', async () => {
     await hub.setToken(TOKEN);
     const second = key('preset', { preset: 'slot2' });
     const third = key('preset', { preset: 'slot3' });
+    const fourth = key('preset', { preset: 'slot4' });
     await live(second.controller);
     assert.equal(field(second.controller.view(), 'name'), 'USA');
-    await waitFor(() => third.controller.view().message === '[noPreset]');
+    await live(third.controller);
+    assert.equal(field(third.controller.view(), 'name'), 'Park');
+    assert.equal(field(third.controller.view(), 'icon'), 'parking');
+    await waitFor(() => fourth.controller.view().message === '[noPreset]');
     await second.controller.press();
-    assert.deepEqual(commands(), [{ name: 'goto_preset', args: { preset: 'p2' } }]);
     await third.controller.press();
-    assert.equal(third.host.alerts, 1);
-    assert.equal(commands().length, 1);
+    assert.deepEqual(commands(), [
+      { name: 'goto_preset', args: { preset: 'p2' } },
+      { name: 'goto_preset', args: { preset: 'p3' } },
+    ]);
+    await fourth.controller.press();
+    assert.equal(fourth.host.alerts, 1);
+    assert.equal(commands().length, 2);
   });
 
-  it('a preset that follows a satellite starts only in Nortif Control, and is not counted by position', async () => {
-    const config = structuredClone(DRIVE_CONFIG);
-    config.presets.unshift({
-      id: 'p9',
-      name: 'ISS',
-      follow: { id: 's25544', az_ch: 1, el_ch: 2 },
-    } as unknown as (typeof config.presets)[number]);
+  it('a preset that follows a satellite or the Moon keeps its place and starts tracking with the token', async () => {
+    const config = structuredClone(DRIVE_CONFIG) as unknown as { presets: Record<string, unknown>[] };
+    config.presets.unshift({ id: 'p9', name: 'ISS', follow: { id: 's25544', az_ch: 1, el_ch: 2 } });
+    config.presets.push({ id: 'p8', name: 'Moon', follow: { id: 'c_moon', az_ch: 1, el_ch: 2 } });
     fake.state.config = config;
     await hub.setToken(TOKEN);
-    const follow = key('preset', { preset: 'p9' });
     const first = key('preset', { preset: 'slot1' });
-    await waitFor(() => follow.controller.view().message === '[onlyInControl]');
+    const moon = key('preset', { preset: 'p8' });
     await live(first.controller);
-    assert.equal(field(first.controller.view(), 'name'), 'Europe');
-    await follow.controller.press();
-    assert.equal(follow.host.alerts, 1);
-    assert.equal(fake.state.commands.length, 0);
+    assert.equal(field(first.controller.view(), 'name'), 'ISS');
+    assert.equal(field(first.controller.view(), 'icon'), 'satellite');
+    await live(moon.controller);
+    assert.equal(field(moon.controller.view(), 'icon'), 'moon');
+    await first.controller.press();
+    await moon.controller.press();
+    assert.deepEqual(fake.state.trackings, [
+      { norad_id: 25544, az_ch: 1, el_ch: 2 },
+      { body: 'moon', az_ch: 1, el_ch: 2 },
+    ]);
+    assert.equal(fake.state.commands.length, 0, 'no goto_preset for a follow preset');
+    assert.equal(first.host.alerts + moon.host.alerts, 0);
+    // Not above the horizon in the next 24 hours: refused, the key shows the alert.
+    fake.state.trackingFail = { status: 422, code: 'validation_failed' };
+    await moon.controller.press();
+    assert.equal(moon.host.alerts, 1);
   });
 
   it('a Next page key draws the page it goes to and shows that page', async () => {

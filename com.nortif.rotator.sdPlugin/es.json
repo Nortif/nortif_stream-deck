@@ -62,8 +62,7 @@
       "pageOverview": "Resumen",
       "pageTurn": "Girar",
       "pagePresets": "Presets",
-      "pageKeypad": "Teclado",
-      "onlyInControl": "Solo en Nortif Control"
+      "pageKeypad": "Teclado"
     },
     "pi": {
       "token": "Token de API",
@@ -83,7 +82,7 @@
       "drive": "Drive",
       "preset": "Preset",
       "choose": "Elige…",
-      "presetHelp": "Los presets se configuran en Nortif Control. Un preset que sigue a un satélite o a la Luna solo se inicia en Nortif Control. Por posición solo cuentan los presets fijos.",
+      "presetHelp": "Los presets se configuran en Nortif Control. Por posición, una tecla toma el preset del Drive en ese lugar, tal como lo muestra el Drive. Un preset que sigue a un satélite o a la Luna inicia el seguimiento.",
       "azimuth": "Acimut",
       "elevation": "Elevación",
       "azimuthRange": "0 a 360°",

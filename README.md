@@ -28,7 +28,7 @@
 ## What you get
 
 - **Ready to use.** Installing the plugin adds the **Nortif** profile for your Stream Deck model, with three pages: **Overview** (the eight bearings around Stop, the arrows and the position), **Presets** (Stop, Parking, the arrows and your Drive's first five presets) and **Keypad**. The top right key shows the next page's icon and switches to it. Paste your token once and every key works.
-- **Preset** keys. Send the antenna to one of your Drive's presets with one press: by name, or by place (the Drive's 1st to 5th preset), so the key keeps working when you change a preset. The key shows the preset's icon, name and targets, and the rotators it moves.
+- **Preset** keys. Send the antenna to one of your Drive's presets with one press: by name, or by place (the Drive's 1st to 5th preset, in the Drive's own order, Parking included), so the key keeps working when you change a preset. A preset that follows a satellite or the Moon starts the tracking. The key shows the preset's icon, name and targets, and the rotators it moves.
 - **Bearing** keys. Send it to 0, 45, 90, 135, 180, 225, 270 or 315°, or to an azimuth and an elevation you type, such as 330.2°. Give the key a **Name**, such as a city, and it shows the name under the bearing.
 - **Turn** keys. Left, right, up or down: a press turns one step, holding the key turns until you let go.
 - **A Stop key.** Stops every rotator of the Drive at once, and shows a white outline while one turns.
@@ -64,7 +64,7 @@ Stream Deck then offers the plugin's profile: choose **Install Profile(s)**.
 To put keys on your own pages, drag actions from the **Nortif Components** group (**Preset**, **Bearing**, **Turn**, **Stop**, **Parking**, **Keypad**, **Position**) onto keys and choose what each does. A key can move another Drive: choose its **Station** and **Drive** in its settings.
 
 <p align="center">
-  <img src="docs/images/keys-presets.webp" alt="The Presets page: Stop, Parking, the Next page key, the arrows, the position and the Drive's presets Europe, USA, Japan, Horizon and Summit" width="473">
+  <img src="docs/images/keys-presets.webp" alt="The Presets page: Stop, Parking, the Next page key, the arrows, the position and the Drive's presets Europe, USA, Park, Moon and Japan" width="473">
   <img src="docs/images/keys-keypad.webp" alt="The Keypad page: the digits 0 to 9, the decimal key, Delete, the Next page key and the Go keys for the azimuth and the elevation" width="473">
 </p>
 

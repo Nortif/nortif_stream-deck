@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Telemetry } from '../src/control/api.ts';
 import { degrees, escapeXml, fitText, keyImage, keySvg, textWidth } from '../src/draw.ts';
-import { axisChannels, DriveInfo } from '../src/drive.ts';
+import { axisChannels, DriveInfo, trackingOf } from '../src/drive.ts';
 import { turnTarget } from '../src/key.ts';
 import { KeypadEntry, typedText } from '../src/keypad.ts';
 import {
@@ -126,6 +126,71 @@ describe('DriveInfo', () => {
       detail({ presets: [{ id: 'x', name: 'P', category: 'parking', targets: [{ ch: 1, deg: 5 }] }] }),
     );
     assert.equal(old.parkingPresets().length, 1);
+  });
+
+  it('takes presets by place as the Drive lists them: its group on config v10, Parking and follow presets kept', () => {
+    const park = { enabled: false, after_min: 30 };
+    const pair = [
+      { ch: 1, name: 'Azimuth', role: 'azimuth', auto_park: park },
+      { ch: 2, name: 'Elevation', role: 'elevation', auto_park: park },
+    ];
+    const presets = [
+      { id: 'a', name: 'Europe', targets: [{ ch: 1, deg: 45 }] },
+      { id: 'b', name: 'Moon', follow: { id: 'c_moon', az_ch: 1, el_ch: 2 } },
+      {
+        id: 'c',
+        name: 'Park',
+        parking: true,
+        targets: [
+          { ch: 1, deg: 0 },
+          { ch: 2, deg: 0 },
+        ],
+      },
+      { id: 'd', name: 'Up', targets: [{ ch: 2, deg: 30 }] },
+    ];
+    const v10 = new DriveInfo(detail({ rotators: pair, presets }));
+    assert.deepEqual(
+      [1, 2, 3, 4, 5].map((n) => v10.presetAt(n)?.id),
+      ['a', 'b', 'c', 'd', undefined],
+      'an elevation-only preset belongs to the pair',
+    );
+    // Two azimuth rotators: five presets each; the keys take the first rotator's.
+    const two = new DriveInfo(
+      detail({
+        rotators: [
+          { ch: 1, name: 'Tower', role: 'azimuth', auto_park: park },
+          { ch: 2, name: 'Mast', role: 'azimuth', auto_park: park },
+        ],
+        presets: [
+          { id: 'x', name: 'Mast DX', targets: [{ ch: 2, deg: 10 }] },
+          { id: 'y', name: 'Tower DX', targets: [{ ch: 1, deg: 20 }] },
+          { id: 'z', name: 'ISS', follow: { id: 's25544', az_ch: 1 } },
+        ],
+      }),
+    );
+    assert.deepEqual(
+      [1, 2, 3].map((n) => two.presetAt(n)?.id),
+      ['y', 'z', undefined],
+    );
+    // Before config v10 the Drive keeps one list of five.
+    const old = new DriveInfo(detail({ rotators: pair.map(({ auto_park, ...r }) => r), presets }));
+    assert.deepEqual(
+      [1, 4].map((n) => old.presetAt(n)?.id),
+      ['a', 'd'],
+    );
+    const moon = v10.preset('b');
+    assert.ok(moon);
+    assert.deepEqual(moon.tracking, { body: 'moon', az_ch: 1, el_ch: 2 });
+    assert.deepEqual(v10.presetAxes(moon), ['AZ', 'EL']);
+  });
+
+  it('maps a follow entry to its tracking request, as the web app does', () => {
+    assert.deepEqual(trackingOf({ id: 's25544', az_ch: 1, el_ch: 2 }), { norad_id: 25544, az_ch: 1, el_ch: 2 });
+    assert.deepEqual(trackingOf({ id: 'c_moon', az_ch: 2 }), { body: 'moon', az_ch: 2 });
+    assert.deepEqual(trackingOf({ id: 'c_cas_a', az_ch: 1, el_ch: 1 }), { body: 'cas_a', az_ch: 1 });
+    assert.equal(trackingOf({ id: 'x1', az_ch: 1 }), undefined);
+    assert.equal(trackingOf({ id: 's25544', az_ch: 3 }), undefined);
+    assert.equal(trackingOf(undefined), undefined);
   });
 
   it('names two azimuth rotators AZ 1 and AZ 2', () => {

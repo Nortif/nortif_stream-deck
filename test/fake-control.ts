@@ -95,6 +95,12 @@ export interface FakeState {
   simulate: boolean;
   /** Simulated speed, degrees per second. */
   speedDegS: number;
+  /** Every `POST /v1/devices/{id}/tracking` body, in order. */
+  trackings: Record<string, unknown>[];
+  /** What the Drive follows (`GET /v1/devices/{id}/tracking`), or null. */
+  tracking: Record<string, unknown> | null;
+  /** Answer the next tracking start with this problem (e.g. 422 validation_failed: no pass in 24 h). */
+  trackingFail: { status: number; code: string } | null;
 }
 
 export interface Fake {
@@ -126,6 +132,9 @@ export function startFake(port = 0): Promise<Fake> {
     config: null,
     simulate: false,
     speedDegS: 60,
+    trackings: [],
+    tracking: null,
+    trackingFail: null,
   };
   const live = new Set<http.ServerResponse>();
   let eventId = 0;
@@ -315,6 +324,45 @@ export function startFake(port = 0): Promise<Fake> {
         }
       });
       return;
+    }
+    if (p === `/v1/devices/${DRIVE}/tracking`) {
+      if (req.method === 'GET') return json(res, 200, { tracking: state.tracking });
+      if (req.method === 'DELETE') {
+        state.tracking = null;
+        res.writeHead(204).end();
+        return;
+      }
+      if (req.method === 'POST') {
+        let raw = '';
+        req.on('data', (c) => {
+          raw += c;
+        });
+        req.on('end', () => {
+          const body = JSON.parse(raw) as { norad_id?: number; body?: string; az_ch?: number; el_ch?: number };
+          state.trackings.push(body);
+          if (state.trackingFail) return problem(res, state.trackingFail.status, state.trackingFail.code);
+          if ((body.norad_id === undefined) === (body.body === undefined) || (body.az_ch !== 1 && body.az_ch !== 2))
+            return problem(res, 422, 'validation_failed');
+          const rise = new Date(Date.now() - 600_000).toISOString();
+          state.tracking = {
+            device_id: DRIVE,
+            norad_id: body.norad_id ?? null,
+            body: body.body ?? null,
+            name: body.body === 'moon' ? 'Moon' : body.body ? body.body : `Satellite ${body.norad_id}`,
+            az_ch: body.az_ch,
+            el_ch: body.el_ch ?? null,
+            antenna: null,
+            started_at: new Date().toISOString(),
+            rise,
+            rise_az: 95,
+            set: new Date(Date.now() + 8 * 3600_000).toISOString(),
+            passes: 'every',
+            last_set: null,
+          };
+          json(res, 201, state.tracking);
+        });
+        return;
+      }
     }
     problem(res, 404, 'not_found');
   });

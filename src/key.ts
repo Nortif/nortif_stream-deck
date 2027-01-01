@@ -48,7 +48,6 @@ export type KeyText =
   | 'fault'
   | 'preset'
   | 'noPreset'
-  | 'onlyInControl'
   | 'stop'
   | 'parking'
   | 'noParking'
@@ -372,9 +371,10 @@ export class KeyController {
         case 'preset': {
           const preset = this.#preset(info);
           if (!preset) throw new MoveError('bad_target', 'No preset set');
-          if (preset.follow)
-            throw new MoveError('bad_target', 'A preset that follows a target starts in Nortif Control');
-          await this.#hub.preset(drive, preset.id);
+          if (preset.follow) {
+            if (!preset.tracking) throw new MoveError('bad_target', 'The preset follows something unknown');
+            await this.#hub.track(drive, preset.tracking);
+          } else await this.#hub.preset(drive, preset.id);
           break;
         }
         case 'parking': {
@@ -579,8 +579,6 @@ export class KeyController {
     if (this.kind === 'preset') {
       const preset = this.#preset(info);
       if (!preset) return message('noPreset');
-      // Tracking a satellite or the Moon starts only with a signed-in session: a token cannot send it.
-      if (preset.follow) return message('onlyInControl');
     }
     const dir = directionOf(this.#settings);
     const needsEl =
@@ -650,11 +648,12 @@ export class KeyController {
         const preset: Preset | undefined = info ? this.#preset(info) : undefined;
         const category = preset?.category;
         const number = category && /^n[1-5]$/.test(category) ? Number(category.slice(1)) : undefined;
+        const icon = number === undefined ? (category && hasIcon(category) ? category : presetIcon(preset)) : undefined;
         return {
           ...base,
           kind: 'preset',
           name: preset?.label ?? this.#t('preset'),
-          icon: number === undefined && category && hasIcon(category) ? category : undefined,
+          icon,
           number,
           axes: preset && info ? info.presetAxes(preset) : [],
           targets: preset && !preset.follow ? this.#targetsText(preset.targets, info) : '',
@@ -830,4 +829,17 @@ export class KeyController {
     this.#lastDrawAt = Date.now();
     void this.#host.setImage(image).catch(() => {});
   }
+}
+
+/**
+ * The icon of a preset without one of its own: Parking, or what it follows (a satellite, the Moon, the Sun, another
+ * celestial body).
+ */
+function presetIcon(preset: Preset | undefined): string | undefined {
+  if (!preset) return undefined;
+  if (preset.parking) return 'parking';
+  const t = preset.tracking;
+  if (!t) return preset.follow ? 'celestial' : undefined;
+  if (t.norad_id !== undefined) return 'satellite';
+  return t.body === 'moon' || t.body === 'sun' ? t.body : 'celestial';
 }

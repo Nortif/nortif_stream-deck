@@ -62,8 +62,7 @@
       "pageOverview": "Übersicht",
       "pageTurn": "Drehen",
       "pagePresets": "Presets",
-      "pageKeypad": "Tastenfeld",
-      "onlyInControl": "Nur in Nortif Control"
+      "pageKeypad": "Tastenfeld"
     },
     "pi": {
       "token": "API-Token",
@@ -83,7 +82,7 @@
       "drive": "Drive",
       "preset": "Preset",
       "choose": "Auswählen…",
-      "presetHelp": "Presets werden in Nortif Control eingerichtet. Ein Preset, das einem Satelliten oder dem Mond folgt, startet nur in Nortif Control. Nach Position zählen nur feste Presets.",
+      "presetHelp": "Presets werden in Nortif Control eingerichtet. Nach Position nimmt eine Taste das Preset des Drives an dieser Stelle, wie das Drive es auflistet. Ein Preset, das einem Satelliten oder dem Mond folgt, startet die Verfolgung.",
       "azimuth": "Azimut",
       "elevation": "Elevation",
       "azimuthRange": "0 bis 360°",
