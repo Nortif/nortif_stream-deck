@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.nortif.rotator",
   "Name": "Nortif",
-  "Version": "0.4.0.0",
+  "Version": "0.5.0.0",
   "Author": "Nortif",
   "Description": "Move your antenna from Stream Deck: ready-made pages with bearings, turn keys, presets, a keypad and Stop, with big live numbers on the keys. For Nortif Drive, through Nortif Control.",
   "URL": "https://docs.nortif.com",
