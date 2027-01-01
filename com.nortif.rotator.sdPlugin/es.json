@@ -115,6 +115,7 @@
       "allKeysDrive": "Todas las teclas ({drive})",
       "allKeysNone": "Todas las teclas",
       "presetSlot": "Preset {n} del Drive",
+      "presetNumbered": "Número {n}",
       "pageHelp": "Muestra la página siguiente del perfil Nortif. El Drive de arriba lo usa cada tecla que no tenga su propia estación y Drive."
     }
   }

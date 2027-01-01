@@ -115,6 +115,7 @@
       "allKeysDrive": "Toutes les touches ({drive})",
       "allKeysNone": "Toutes les touches",
       "presetSlot": "Préréglage {n} du Drive",
+      "presetNumbered": "Numéro {n}",
       "pageHelp": "Affiche la page suivante du profil Nortif. Le Drive ci-dessus sert à chaque touche qui n'a pas sa propre station et son propre Drive."
     }
   }

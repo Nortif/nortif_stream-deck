@@ -406,7 +406,12 @@ function body(view: KeyView): string {
   switch (view.kind) {
     case 'preset': {
       const parts: string[] = [];
-      if (view.number !== undefined) {
+      if (!view.name) {
+        // No name (Nortif Control and the Drive show such a preset by its icon alone): a bigger icon or number.
+        if (view.number !== undefined) parts.push(fitted(String(view.number), 'big', 0, 36, SIZE, accent, 36));
+        else if (view.icon) parts.push(icon(view.icon, (SIZE - 60) / 2, 34, 60, accent));
+        parts.push(chips(view.axes));
+      } else if (view.number !== undefined) {
         parts.push(line(String(view.number), 'big', PAD, 18, 60, accent, 'left'));
         parts.push(chips(view.axes));
         parts.push(fitted(view.name, 'nameS', PAD, 82, inner, ink, 16));

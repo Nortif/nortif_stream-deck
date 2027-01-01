@@ -28,7 +28,10 @@ export interface PresetTarget {
 
 export interface Preset {
   id: string;
-  /** Its name, numbered when two presets share it: "Europe", "Europe (2)". */
+  /**
+   * Its name, numbered when two presets share it: "Europe", "Europe (2)". Empty for a preset without a name, which
+   * Nortif Control and the Drive show by its icon alone (the Parking preset often has none).
+   */
   label: string;
   targets: PresetTarget[];
   /** A preset that follows something (a satellite or a celestial body) instead of fixed targets. */
@@ -116,9 +119,9 @@ export class DriveInfo {
       const p = record(item);
       if (!p || (typeof p.id !== 'string' && typeof p.id !== 'number') || p.id === '') continue;
       const id = String(p.id);
-      const name = typeof p.name === 'string' && p.name ? p.name : id;
-      const n = (seen.get(name) ?? 0) + 1;
-      seen.set(name, n);
+      const name = typeof p.name === 'string' ? p.name.trim() : '';
+      const n = name ? (seen.get(name) ?? 0) + 1 : 1;
+      if (name) seen.set(name, n);
       const targets: PresetTarget[] = [];
       for (const t of Array.isArray(p.targets) ? p.targets : []) {
         const target = record(t);

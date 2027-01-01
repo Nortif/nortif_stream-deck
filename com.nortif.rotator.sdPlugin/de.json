@@ -115,6 +115,7 @@
       "allKeysDrive": "Alle Tasten ({drive})",
       "allKeysNone": "Alle Tasten",
       "presetSlot": "Preset {n} des Drive",
+      "presetNumbered": "Nummer {n}",
       "pageHelp": "Zeigt die nächste Seite des Nortif-Profils. Der Drive oben gilt für jede Taste ohne eigene Station und eigenen Drive."
     }
   }

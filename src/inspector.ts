@@ -2,6 +2,7 @@
 // `{ event, items: [{ label, value }] }`). No Stream Deck import here, so it can be tested.
 
 import { TOKENS_PAGE } from './control/api.ts';
+import type { Preset } from './drive.ts';
 import { errorKey, type Hub } from './hub.ts';
 import {
   type ActionKind,
@@ -66,12 +67,25 @@ const ENGLISH: Record<string, string> = {
   'pi.allKeysDrive': 'All keys ({drive})',
   'pi.allKeysNone': 'All keys',
   'pi.presetSlot': 'Preset {n} of the Drive',
+  'pi.presetNumbered': 'Number {n}',
+  'key.parking': 'Parking',
+  'key.preset': 'Preset',
 };
 const POINT_KEYS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 /** English texts, for tests and when no translation is given. */
 export const englishText: PiText = (path) =>
   ENGLISH[path] ?? (path.startsWith('key.point') ? path.slice('key.point'.length) : path);
+
+/**
+ * The list name of a preset without a name, as Nortif Control names it: "Number 2" for a number icon, else "Parking"
+ * for a Parking preset, else "Preset".
+ */
+export function unnamedLabel(preset: Preset, text: PiText): string {
+  const n = preset.category && /^n[1-5]$/.test(preset.category) ? preset.category.slice(1) : undefined;
+  if (n) return text('pi.presetNumbered').replace('{n}', n);
+  return text(preset.parking ? 'key.parking' : 'key.preset');
+}
 
 /** The fixed lists of the inspectors. */
 function fixedItems(source: FixedSource, text: PiText): Item[] {
@@ -160,7 +174,7 @@ export async function items(
       }));
       if (!drive) return slots;
       const info = await hub.drive(drive, force);
-      return [...slots, ...info.presets.map((p) => ({ label: p.label, value: p.id }))];
+      return [...slots, ...info.presets.map((p) => ({ label: p.label || unnamedLabel(p, text), value: p.id }))];
     }
     case 'getRotators': {
       if (!drive) return [];

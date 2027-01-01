@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import type { Telemetry } from '../src/control/api.ts';
 import { degrees, escapeXml, fitText, keyImage, keySvg, textWidth } from '../src/draw.ts';
 import { axisChannels, DriveInfo, trackingOf } from '../src/drive.ts';
+import { englishText, unnamedLabel } from '../src/inspector.ts';
 import { turnTarget } from '../src/key.ts';
 import { KeypadEntry, typedText } from '../src/keypad.ts';
 import {
@@ -90,6 +91,27 @@ describe('DriveInfo', () => {
     assert.deepEqual(
       info.presets.map((p) => p.label),
       ['Europe', 'Europe (2)'],
+    );
+  });
+
+  it('leaves a preset without a name unnamed, and lists it as Nortif Control names it', () => {
+    const info = new DriveInfo(
+      detail({
+        ...DRIVE_CONFIG,
+        presets: [
+          { id: 'pe03883', name: '', parking: true, category: 'n2', targets: [{ ch: 1, deg: 0 }] },
+          { id: 'pk', parking: true, targets: [{ ch: 1, deg: 0 }] },
+          { id: 'px', name: ' ', targets: [{ ch: 1, deg: 10 }] },
+        ],
+      }),
+    );
+    assert.deepEqual(
+      info.presets.map((p) => p.label),
+      ['', '', ''],
+    );
+    assert.deepEqual(
+      info.presets.map((p) => unnamedLabel(p, englishText)),
+      ['Number 2', 'Parking', 'Preset'],
     );
   });
 
@@ -414,6 +436,14 @@ describe('key images', () => {
   it('draws a preset with its number icon in place of the icon', () => {
     const doc = svg({ ...ready, kind: 'preset', name: 'Contest', number: 2, axes: ['AZ'], targets: '' });
     assert.equal(desc(doc), '2 | AZ | Contest');
+  });
+
+  it('draws a preset without a name by its icon alone, bigger', () => {
+    const numbered = svg({ ...ready, kind: 'preset', name: '', number: 2, axes: ['AZ', 'EL'], targets: '0° · 0°' });
+    assert.equal(desc(numbered), '2 | AZ | EL | 0° · 0°');
+    const parking = svg({ ...ready, kind: 'preset', name: '', icon: 'parking', axes: ['AZ'], targets: '0°' });
+    assert.equal(desc(parking), 'AZ | 0°');
+    assert.match(parking, /scale\(2\.5\)/);
   });
 
   it('draws the bearing big, its compass point and the axis', () => {

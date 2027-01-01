@@ -115,6 +115,7 @@
       "allKeysDrive": "すべてのキー（{drive}）",
       "allKeysNone": "すべてのキー",
       "presetSlot": "Drive のプリセット {n}",
+      "presetNumbered": "番号 {n}",
       "pageHelp": "Nortif プロファイルの次のページを表示します。上の Drive は、独自のステーションと Drive を持たないすべてのキーで使われます。"
     }
   }

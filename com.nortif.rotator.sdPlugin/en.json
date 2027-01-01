@@ -115,6 +115,7 @@
       "allKeysDrive": "All keys ({drive})",
       "allKeysNone": "All keys",
       "presetSlot": "Preset {n} of the Drive",
+      "presetNumbered": "Number {n}",
       "pageHelp": "Shows the next page of the Nortif profile. The Drive above is used by every key without its own station and Drive."
     }
   }
